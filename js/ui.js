@@ -210,9 +210,9 @@
     var R = window.VS_Riders;
     if (R && typeof R.preview === 'function') {
       pv = safe(function () { return R.preview(box, charCopy()); }) || null;
-      if (pv) { box.classList.add('live'); return; }
+      if (pv) { box.classList.add('pv-live'); return; }
     }
-    box.classList.remove('live');
+    box.classList.remove('pv-live');
     box.innerHTML = figureSvg(ensureChar());
   }
   function updatePreview() {
