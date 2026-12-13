@@ -1,0 +1,27 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audio EFX — prueba</title>
+<style>body{background:#0a0610;color:#ffd1f3;font:14px Inter,system-ui,sans-serif;padding:16px;max-width:640px}button{background:#7b2cff;color:#fff;border:0;border-radius:8px;padding:10px 14px;margin:4px;font:inherit}
+input[type=range]{width:100%}h1{font-size:18px}.row{margin:10px 0}</style>
+<h1>EFX Night Run · audio (dev)</h1>
+<div class="row"><button id="menu">Menú (house tranquilo)</button><button id="play">Jugar (calle)</button></div>
+<div class="row">Distancia al boliche: <b id="dv">0</b> m <input id="dist" type="range" min="0" max="35" step="0.5" value="0">
+Estilo: <select id="sty"><option>techno</option><option>house</option><option>disco</option><option>deep</option></select>
+<label><input type="checkbox" id="door"> baile de puerta</label></div>
+<div class="row">Beat: <span id="bt" style="display:inline-block;height:14px;width:14px;border-radius:7px;background:#ff2bd6"></span></div>
+<div class="row" id="evs"></div>
+<script src="../js/audio.js"></script>
+<script>
+var level = { clubs: [{ id: 'c', music: 'techno', x: 0, z: 0, door: { x: 0, z: 0 } }] }, sim = { x: 0, z: 30, grounded: true, moving: false, speed: 0, dance: null };
+function cur() { level.clubs[0].music = sty.value; VS_Audio.play(level); }
+menu.onclick = function () { live = false; VS_Audio.init(); VS_Audio.menu(); };
+play.onclick = function () { live = true; VS_Audio.init(); cur(); };
+sty.onchange = function () { if (live) cur(); };
+['pickup:E', 'pickup:F', 'pickup:X', 'efx', 'danceStart:door', 'danceMove', 'combo', 'jump', 'land', 'timeUp'].forEach(function (n) {
+  var p = n.split(':'), b = document.createElement('button'); b.textContent = n;
+  b.onclick = function () { VS_Audio.init(); VS_Audio.event({ type: p[0], letter: p[1], kind: p[1], multiplier: 1.5, points: 60 }); }; evs.appendChild(b);
+});
+var last = performance.now(), live = false;
+(function loop() { var t = performance.now(), dt = (t - last) / 1000; last = t; sim.z = +dist.value; dv.textContent = dist.value;
+  sim.dance = door.checked ? { kind: 'door', clubId: 'c' } : null; if (live) VS_Audio.update(sim, dt, 0);
+  bt.style.opacity = 0.2 + 0.8 * VS_Audio.beat('c'); requestAnimationFrame(loop); })();
+</script></html>
