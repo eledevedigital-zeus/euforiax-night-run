@@ -1,4 +1,5 @@
-/* VS_Crowd — público de afuera: un solo cuerpo continuo por persona (torso, hombros, mangas, brazos, manos), piernas, cabeza y pelo,
+/* VS_Crowd — gente de la noche (colas de los boliches, patovicas, grupitos que bailan). Paleta nocturna; p.bouncer = todo de negro.
+ * Público de afuera: un solo cuerpo continuo por persona (torso, hombros, mangas, brazos, manos), piernas, cabeza y pelo,
  * deformado en el vertex shader (huesos por persona en una textura). Global: window.VS_Crowd. THREE core r160 (WebGL2), sin build.
  *   const c = VS_Crowd.create({ T, people, low, signMaterial, signUV, seed, groundY });
  *   c.group   c.step(dt, time, cheerLevel)   c.setFocus(x, z)   c.people (en `low` ≤180)   c.stats   c.dispose()
@@ -461,12 +462,13 @@ diffuseColor.rgb = cc;
   }
 
   // ------------------------------------------------------------ apariencia
-  const SHIRTS = ['#ece4d2', '#222326', '#2e3a55', '#4f7396', '#6b8f71', '#d6ab3e', '#b9a98a', '#39455a', '#7f98a6', '#d8c7a4', '#6a567f', '#3f6b63', '#a9b8a0', '#8a6b4a', '#2d4a3a', '#a9bccb', '#d8a987', '#4a4a4c', '#5f86a8', '#c8b04f', '#7a8f5a', '#cfd5d8'];
-  const PANTS = ['#2f4468', '#3f5a82', '#1f2126', '#5a6c85', '#6b5b45', '#80838a', '#27323f', '#4a6484', '#a8987c', '#35363a', '#5c7aa0', '#4b4f3a'];
+  // ropa de noche (EFX Night Run): negro, cuero, látex, brillos, fucsia y violeta, algo de blanco y rojo
+  const SHIRTS = ['#0e0e12', '#16161c', '#1c1420', '#ff2bd6', '#7b2cff', '#c01a4a', '#e8e4ee', '#2a1a3a', '#b8b4c8', '#5a1a6a', '#0e0e12', '#3a0a1a', '#ff5fb8', '#1a1a24', '#d4af37', '#2ee6ff', '#101018', '#8a1a8a'];
+  const PANTS = ['#0c0c10', '#141418', '#1a1420', '#2a1a2a', '#0c0c10', '#3a0a14', '#22222a', '#101016', '#4a1a5a', '#1c1c24'];
   const HAIRS = ['#1c1511', '#2b1d14', '#3b2819', '#573821', '#86623a', '#b0905a', '#9c9a96', '#14100e', '#4a2c1c'];
   const SKINS = ['#eebf9d', '#e0ae88', '#d09a73', '#bf8159', '#a2683f', '#85552f', '#6a4228', '#553420'];
-  const SHOES = ['#141416', '#25365a', '#3f5f48', '#57496c', '#8a7350', '#c79c34', '#3f6488', '#6a6c70', '#d9d4c6'];
-  const INNERS = ['#e9e2d2', '#1b1c1f', '#d6ab3e', '#3f6488', '#2e3a55', '#7f98a6', '#3f6b63', '#cfd5d8'];
+  const SHOES = ['#0a0a0c', '#141416', '#ff2bd6', '#c8c4d4', '#3a0a14', '#0a0a0c', '#7b2cff', '#1a1a1e'];
+  const INNERS = ['#0e0e12', '#ff2bd6', '#e8e4ee', '#7b2cff', '#c01a4a', '#16161c', '#ffd1f3', '#2a1a3a'];
   const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
   const lumOf = (c) => c.r * 0.3 + c.g * 0.6 + c.b * 0.1;
 
@@ -507,8 +509,8 @@ diffuseColor.rgb = cc;
       o.top = p.top != null ? p.top : [0, 0, 0, 1, 1, 2, 2, 3][Math.floor(r() * 8)]; const lg = p.leg != null ? p.leg : woman ? [0, 0, 1, 2, 3, 3][Math.floor(r() * 6)] : [0, 0, 1, 1, 2][Math.floor(r() * 5)];
       let act = p.act != null ? p.act : kind === 3 ? 6 : kind === 1 ? (r() < 0.5 ? 4 : 5) : kind === 2 ? 3 : (() => { const u = r(); return u < 0.45 ? 0 : u < 0.63 ? 1 : u < 0.86 ? 2 : 7; })(); o.act = act; o.fist = r() < 0.4; o.pn = p.pole || null;
       const stance = act === 3 ? 3 : act === 6 ? 0 : 1 + Math.floor(r() * 2); o.stance = stance;
-      const skI = Math.floor(r() * SKINS.length), skin = new T.Color(p.skin != null ? SKINS[p.skin] : SKINS[skI]), sI = p.skin != null ? p.skin : skI, hairc = new T.Color(sI > 4 ? pick(r, [HAIRS[0], HAIRS[1], HAIRS[7]]) : pick(r, HAIRS)), shirt = new T.Color(pick(r, SHIRTS)), pants = new T.Color(pick(r, PANTS)), shoe = new T.Color(pick(r, SHOES)); if (abs(lumOf(shirt) - lumOf(pants)) < 0.04) pants.multiplyScalar(0.55); let inner = new T.Color(pick(r, INNERS)); if (abs(lumOf(inner) - lumOf(shirt)) < 0.12) inner = new T.Color(lumOf(shirt) > 0.3 ? '#2e3a55' : '#e9e2d2');
-      const pat = p.pat != null ? p.pat : [0, 1, 2, 3, 4, 5, 6, 0, 1, 5][Math.floor(r() * 10)], mouth = r() < (act === 3 || act === 2 ? 0.75 : 0.35) ? 1 : 0, beard = !woman && r() < 0.42 ? (r() < 0.5 ? 1 : 2) : 0, face = woman + 2 * Math.floor(r() * 2), phone = act === 1 ? 1 : 0, girth = lerp(-0.004, woman ? 0.007 : 0.011, r());
+      const skI = Math.floor(r() * SKINS.length), skin = new T.Color(p.skin != null ? SKINS[p.skin] : SKINS[skI]), sI = p.skin != null ? p.skin : skI, hairc = new T.Color(sI > 4 ? pick(r, [HAIRS[0], HAIRS[1], HAIRS[7]]) : pick(r, HAIRS)), shirt = new T.Color(p.bouncer ? '#0a0a0c' : pick(r, SHIRTS)), pants = new T.Color(p.bouncer ? '#0c0c0e' : pick(r, PANTS)), shoe = new T.Color(p.bouncer ? '#050505' : pick(r, SHOES)); if (abs(lumOf(shirt) - lumOf(pants)) < 0.04) pants.multiplyScalar(0.55); let inner = new T.Color(pick(r, INNERS)); if (abs(lumOf(inner) - lumOf(shirt)) < 0.12) inner = new T.Color(lumOf(shirt) > 0.3 ? '#2e3a55' : '#e9e2d2');
+      const pat = p.pat != null ? p.pat : [0, 1, 2, 4, 4, 5, 6, 0, 1, 5][Math.floor(r() * 10)], mouth = r() < (act === 3 || act === 2 ? 0.75 : 0.35) ? 1 : 0, beard = !woman && r() < 0.42 ? (r() < 0.5 ? 1 : 2) : 0, face = woman + 2 * Math.floor(r() * 2), phone = act === 1 ? 1 : 0, girth = lerp(-0.004, woman ? 0.007 : 0.011, r());
       const ps = o.ws > 0 ? 1 : 0; let hl = 0, hr = 0; const W = (s, h) => { if (s > 0) hl = h; else hr = h; };
       if (act === 0 || act === 7) { W(o.ws, 1); W(-o.ws, 0); if (act === 7) W(o.ws, 0); } else if (act === 1) { W(o.ws, 5); } else if (act === 2) { hl = hr = 4; } else if (act === 3) { hl = hr = o.fist ? 6 : 1; } else if (act === 4) { hl = hr = 3; } else if (act === 5) { hl = hr = 2; } else if (act === 6) { const s = o.pn && o.pn.x < 0 ? -1 : 1; W(s, 7); W(-s, 1); }
       if (o.act === 0 && o.rr > 0.75) W(-o.ws, 6);

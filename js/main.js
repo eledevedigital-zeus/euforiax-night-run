@@ -1,9 +1,10 @@
-/* main.js — une todo: arranque, loop fijo a 1/60, input, eventos, fin de pasada y cupón. */
+/* main.js — EFX Night Run: arranque, loop fijo a 1/60, input, eventos y fin de pasada.
+ * Teclado: flechas/WASD mover, Espacio saltar, X/C/Z bailar 1/2/3, Esc/P pausa. Táctil: VS_UI.touchInput(). */
 (function () {
   'use strict';
 
   var STEP = 1 / 60;
-  var DEFAULT_LEVEL = 'buenos-aires';
+  var DEFAULT_LEVEL = 'efx-night';
 
   var mode = 'boot';        // 'boot' | 'menu' | 'play' | 'ended'
   var paused = false;
@@ -11,13 +12,13 @@
   var sim = null, rider = null, cam = null, level = null, lastSel = null;
   var acc = 0, lastT = 0, showT = 0, endShown = false, runId = null;
   // interpolación de render: snapshots de la sim a 60 Hz (objetos reutilizados, sin basura)
-  var snapPrev = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, lean: 0, speed: 0, spin: 0, vy: 0 };
-  var snapCur = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, lean: 0, speed: 0, spin: 0, vy: 0 };
+  var snapPrev = { x: 0, y: 0, z: 0, heading: 0, speed: 0, vy: 0 };
+  var snapCur = { x: 0, y: 0, z: 0, heading: 0, speed: 0, vy: 0 };
   var view = {};
   var MAX_STEPS = 5;
 
   function snap(o, s) {
-    o.x = s.x; o.y = s.y; o.z = s.z; o.heading = s.heading; o.pitch = s.pitch; o.lean = s.lean; o.speed = s.speed; o.spin = s.spin; o.vy = s.vy;
+    o.x = s.x; o.y = s.y; o.z = s.z; o.heading = s.heading; o.speed = s.speed; o.vy = s.vy;
   }
   function wrapAng(a) { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; }
   // estado de render: copia (por referencia) el estado de la sim e interpola lo continuo entre el paso anterior y el actual
@@ -31,10 +32,7 @@
     view.y = a.y + (b.y - a.y) * alpha;
     view.z = a.z + dz * alpha;
     view.heading = a.heading + wrapAng(b.heading - a.heading) * alpha;
-    view.pitch = a.pitch + (b.pitch - a.pitch) * alpha;
-    view.lean = a.lean + (b.lean - a.lean) * alpha;
     view.speed = a.speed + (b.speed - a.speed) * alpha;
-    view.spin = a.spin + (b.spin - a.spin) * alpha;
     view.vy = a.vy + (b.vy - a.vy) * alpha;
     return view;
   }
@@ -43,7 +41,7 @@
   var keys = {};
   var GAME_KEYS = {
     ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, KeyA: 1, KeyD: 1, KeyW: 1, KeyS: 1,
-    Space: 1, ShiftLeft: 1, ShiftRight: 1, KeyX: 1, KeyC: 1, KeyZ: 1
+    Space: 1, KeyX: 1, KeyC: 1, KeyZ: 1, KeyJ: 1, KeyK: 1, KeyL: 1
   };
 
   function down(a) { for (var i = 0; i < a.length; i++) if (keys[a[i]]) return true; return false; }
@@ -52,7 +50,7 @@
     var steer = (down(['ArrowLeft', 'KeyA']) ? 1 : 0) - (down(['ArrowRight', 'KeyD']) ? 1 : 0);
     var drive = (down(['ArrowUp', 'KeyW']) ? 1 : 0) - (down(['ArrowDown', 'KeyS']) ? 1 : 0);
     var jump = down(['Space']);
-    var k1 = down(['ShiftLeft', 'ShiftRight', 'KeyX']), k2 = down(['KeyC']), k3 = down(['KeyZ']);
+    var k1 = down(['KeyX', 'KeyJ']), k2 = down(['KeyC', 'KeyK']), k3 = down(['KeyZ', 'KeyL']);
     var t = (window.VS_UI && VS_UI.touchInput && VS_UI.touchInput()) || {};
     var m = (typeof Motion !== 'undefined' && Motion && Motion.active) ? Motion.input() : null;
     var assist = !!m && !steer && !t.steer;   // manejando con la inclinación
@@ -87,17 +85,6 @@
   }
 
   /* ---------- helpers ---------- */
-  function tiers() { return (window.VS_CONFIG && VS_CONFIG.couponTiers) || []; }
-  function tierFor(score) {
-    var t = tiers(), best = null;
-    for (var i = 0; i < t.length; i++) if (t[i].points <= score && (!best || t[i].points > best.points)) best = t[i];
-    return best;
-  }
-  function nextTierFor(score) {
-    var t = tiers(), nx = null;
-    for (var i = 0; i < t.length; i++) if (t[i].points > score && (!nx || t[i].points < nx.points)) nx = t[i];
-    return nx;
-  }
   function getLevel(id) {
     var L = window.VS_LEVELS || {};
     return L[id] || L[DEFAULT_LEVEL] || null;
@@ -129,32 +116,53 @@
     rider = null; cam = null;
   }
 
+  // Cámara de respaldo (si VS_Camera no está): tercera persona simple; en el baile de puerta orbita al frente.
+  function fallbackCamera(camera) {
+    var p = { x: 0, y: 3, z: 0 }, orbit = 0;
+    function goal(s, dt) {
+      var d = s.dance && s.dance.kind === 'door';
+      if (d) { orbit += dt * 0.5; var a = s.heading + Math.sin(orbit) * 0.7; return { x: s.x + Math.sin(a) * 4.6, y: s.y + 1.9, z: s.z + Math.cos(a) * 4.6, k: 3 }; }
+      orbit = 0;
+      var back = 4.8 + Math.min(1.5, Math.abs(s.speed) * 0.2);
+      return { x: s.x - Math.sin(s.heading) * back, y: s.y + 2.5, z: s.z - Math.cos(s.heading) * back, k: 5 };
+    }
+    return {
+      reset: function (s) { var g = goal(s, 0); p.x = g.x; p.y = g.y; p.z = g.z; camera.position.set(p.x, p.y, p.z); camera.lookAt(s.x, s.y + 1.3, s.z); },
+      update: function (s, dt) {
+        var g = goal(s, dt), k = 1 - Math.exp(-g.k * (dt || 0.016));
+        p.x += (g.x - p.x) * k; p.y += (g.y - p.y) * k; p.z += (g.z - p.z) * k;
+        camera.position.set(p.x, p.y, p.z); camera.lookAt(s.x, s.y + 1.25, s.z);
+      }
+    };
+  }
+
   function startPlay(sel) {
     lastSel = sel || lastSel || {};
     level = getLevel(lastSel.levelId);
     if (!level) { showFatal(i18nMsg('error.level', 'No se pudo cargar el nivel.', 'The level could not be loaded.')); return; }
-    var vehicle = lastSel.vehicle === 'bmx' ? 'bmx' : 'skate';
+    var character = lastSel.character || (window.VS_Riders && VS_Riders.randomCharacter ? VS_Riders.randomCharacter(Date.now() & 0xffff) : null);
+    lastSel.character = character;
     disposeRider();
     if (worldOK && window.VS_World) {
       try { VS_World.load(level); } catch (e) { console.error('VS_World.load', e); }
       if (window.VS_Riders && VS_World.scene) {
-        try { rider = VS_Riders.create(VS_World.scene, { vehicle: vehicle, outfitId: lastSel.outfitId, character: lastSel.character, site: (window.VS_CONFIG && VS_CONFIG.siteFor) ? VS_CONFIG.siteFor(lastSel.countryId) : 'www.vans.com.ar' }); } catch (e) { console.error('VS_Riders.create', e); }
+        try { rider = VS_Riders.create(VS_World.scene, { character: character }); } catch (e) { console.error('VS_Riders.create', e); rider = null; }
       }
       if (window.VS_Camera && VS_World.camera) {
-        try { cam = VS_Camera.create(VS_World.camera); } catch (e) { console.error('VS_Camera.create', e); }
+        try { cam = VS_Camera.create(VS_World.camera); } catch (e) { console.error('VS_Camera.create', e); cam = null; }
       }
+      if (!cam && VS_World.camera) cam = fallbackCamera(VS_World.camera);
     }
-    sim = VS_Sim.create(level, { vehicle: vehicle });
-    if (cam && cam.reset) cam.reset(sim);
+    sim = VS_Sim.create(level, { character: character });
+    if (cam && cam.reset) { try { cam.reset(sim); } catch (e) { console.error('cam.reset', e); } }
     snap(snapPrev, sim); snap(snapCur, sim);
-    if (rider && rider.update) rider.update(sim, 0);
+    if (rider && rider.update) { try { rider.update(sim, 0); } catch (e) { console.error('rider.update', e); } }
     keys = {}; paused = false; acc = 0; lastT = 0; endShown = false;
     if (window.VS_UI && VS_UI.resetTouch) VS_UI.resetTouch();
     if (window.VS_UI && VS_UI.current !== 'play') VS_UI.screen('play');
-    try { if (worldOK && window.VS_World && VS_World.setPlayer) VS_World.setPlayer({ name: ((window.VS_Leads && VS_Leads.current && VS_Leads.current()) || {}).name, outfitId: lastSel.outfitId, vehicle: vehicle, gender: (lastSel.character || {}).gender, lang: (window.VS_UI && VS_UI.lang) || 'es', countryId: lastSel.countryId }); } catch (e) { console.error('VS_World.setPlayer', e); }
+    try { if (worldOK && window.VS_World && VS_World.setPlayer) VS_World.setPlayer(rider, { name: ((window.VS_Leads && VS_Leads.current && VS_Leads.current()) || {}).name, character: character, lang: (window.VS_UI && VS_UI.lang) || 'es' }); } catch (e) { console.error('VS_World.setPlayer', e); }
     mode = 'play';
     if (window.VS_Audio) VS_Audio.play(level);
-    // runStart / runEnd / claim con el servidor los hace VS_UI (dueño del flujo de cupones).
   }
 
   function toMenu() {
@@ -162,6 +170,7 @@
     sim = null; mode = 'menu'; paused = false; keys = {};
     if (window.VS_Audio) VS_Audio.menu();
     if (worldOK && window.VS_World) {
+      if (VS_World.setPlayer) { try { VS_World.setPlayer(null); } catch (e) { /* nada */ } }
       var lv = level || getLevel(DEFAULT_LEVEL);
       if (lv) { try { VS_World.load(lv); } catch (e) { console.error('VS_World.load', e); } }
     }
@@ -172,15 +181,15 @@
     endShown = true; mode = 'ended';
     keys = {};
     if (window.VS_Audio) VS_Audio.menu();
-    var score = Math.round(sim.score), vehicle = sim.vehicle, lid = (level && level.id) || lastSel.levelId;
+    var score = Math.round(sim.score), lid = (level && level.id) || lastSel.levelId || DEFAULT_LEVEL;
     var prev = 0, L = window.VS_Leads;
-    try { prev = (L && L.best && L.best(lid, vehicle)) || 0; if (prev && typeof prev === 'object') prev = prev.score || 0; } catch (e) { prev = 0; }
-    try { if (L && L.saveBest) L.saveBest(lid, vehicle, score); } catch (e) { /* nada */ }
+    try { prev = (L && L.best && L.best(lid)) || 0; if (prev && typeof prev === 'object') prev = prev.score || 0; } catch (e) { prev = 0; }
+    try { if (L && L.saveBest) L.saveBest(lid, 'foot', score); } catch (e) { /* nada */ }
     var best = Math.max(prev, score);
     var m = sim.mission || {};
-    var st = Object.assign({}, sim.stats, { checkers: sim.checkers, letters: sim.letters, vehicle: vehicle });
-    // VS_UI elige el beneficio, llama a runEnd/claim y muestra el cupón (o DEMO sin servidor).
-    if (window.VS_UI) VS_UI.showEnd({ score: score, best: best, time: m.time || 0, completed: !!m.completed, mission: sim.mission || null, stats: st });
+    var style = (lastSel.character && lastSel.character.style) || null;
+    var time = m.completed ? m.time : m.elapsed;
+    if (window.VS_UI) VS_UI.showEnd({ score: score, best: best, completed: !!sim.completed, time: Math.round((time || 0) * 10) / 10, style: style });
   }
 
   /* ---------- audio ---------- */
@@ -219,8 +228,8 @@
             if (window.VS_UI) VS_UI.event(ev);
             if (window.VS_Audio) VS_Audio.event(ev);
             if (W && W.cheer) {
-              if (ev.type === 'pickup' || ev.type === 'letterNext') W.cheer(0.5);
-              else if (ev.type === 'vans' || (ev.type === 'combo' && (ev.points || 0) >= 300) || (ev.type === 'trick' && (ev.points || 0) >= 250)) W.cheer(1);
+              if (ev.type === 'pickup') W.cheer(0.8, ev.clubId);
+              else if (ev.type === 'efx' || (ev.type === 'combo' && (ev.points || 0) >= 600)) W.cheer(1);
             }
           }
           acc -= STEP;
@@ -230,10 +239,9 @@
         var rs = sim.done ? makeView(1) : makeView(acc / STEP);
         if (rider && rider.update) rider.update(rs, dt);
         if (cam && cam.update) cam.update(rs, dt);
-        if (W && W.setMission && sim.mission) W.setMission(sim.mission);
+        if (window.VS_Audio) VS_Audio.update(sim, dt, camHeading());   // antes de world: VS_Audio.beat() queda al día
         if (W && W.update) W.update(dt, rs);
-        if (window.VS_Audio) VS_Audio.update(sim, dt, camHeading());
-        if (window.VS_UI) VS_UI.hud(sim, { nextTier: nextTierFor(sim.score) });
+        if (window.VS_UI) VS_UI.hud(sim, {});
         if (sim.done) finishRun();
       }
     } else if (mode === 'ended' && sim) {
@@ -275,7 +283,7 @@
     if (level) { try { VS_World.load(level); } catch (e) { console.error('VS_World.load', e); } }
     mode = 'menu';
     if (window.VS_Audio) VS_Audio.menu();
-    if (window.VS_UI) VS_UI.screen('lang');
+    if (window.VS_UI) VS_UI.screen('age');
     requestAnimationFrame(frame);
   }
 
