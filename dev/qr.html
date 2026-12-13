@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vans Spot · Generador de QR para sucursales</title>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&display=swap" rel="stylesheet">
+  <style>
+    :root { --red: #D3202F; --display: 'Anton', 'Archivo Black', Impact, 'Arial Black', sans-serif; --head: 'Archivo Black', 'Arial Black', Impact, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; background: #f2f2f2; color: #111; }
+    header { background: #000; color: #fff; padding: 18px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    header b { font-family: var(--display); font-weight: 400; font-size: 34px; background: var(--red); padding: 0 12px; transform: skewX(-7deg); letter-spacing: .03em; }
+    header span { font-family: var(--head); letter-spacing: .2em; font-size: 12px; }
+    main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+    .form { background: #fff; border-radius: 14px; padding: 18px; display: grid; gap: 14px; grid-template-columns: 1fr 1fr; box-shadow: 0 2px 10px rgba(0, 0, 0, .08); }
+    .form .full { grid-column: 1 / -1; }
+    label { display: block; font: 700 12px var(--head); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+    input, textarea { width: 100%; font: 15px system-ui, sans-serif; padding: 10px 12px; border: 2px solid #ccc; border-radius: 10px; }
+    textarea { min-height: 130px; font-family: ui-monospace, Consolas, monospace; }
+    small { color: #666; display: block; margin-top: 4px; }
+    button { font: 700 15px var(--head); text-transform: uppercase; letter-spacing: .05em; padding: 13px 22px; border-radius: 10px; border: 0; background: var(--red); color: #fff; cursor: pointer; }
+    button.alt { background: #000; }
+    .err { color: #b00020; font-weight: 700; }
+    .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin-top: 22px; }
+    .card { background: #fff; border: 3px solid #000; border-radius: 14px; overflow: hidden; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+    .card .top { background: var(--red); color: #fff; padding: 12px 8px 8px; }
+    .card .top b { display: inline-block; font-family: var(--display); font-weight: 400; font-size: 54px; line-height: 1; letter-spacing: .03em; transform: skewX(-7deg); text-shadow: 3px 3px 0 #000; }
+    .card .top i { display: block; font: 12px var(--head); letter-spacing: .34em; font-style: normal; margin-top: 4px; }
+    .check { height: 16px; background: conic-gradient(#000 25%, #fff 0 50%, #000 0 75%, #fff 0) 0 0 / 16px 16px; }
+    .qrwrap { padding: 18px 18px 6px; }
+    .qrwrap svg { width: 100%; max-width: 300px; height: auto; display: block; margin: 0 auto; }
+    .cta { font: 400 34px var(--display); text-transform: uppercase; letter-spacing: .03em; margin: 4px 0 0; }
+    .sub { font-size: 14px; color: #444; margin: 2px 0 8px; }
+    .store { font: 400 26px var(--display); text-transform: uppercase; background: #000; color: #fff; padding: 8px; letter-spacing: .05em; }
+    .url { font: 11px ui-monospace, Consolas, monospace; color: #777; padding: 6px 10px 10px; word-break: break-all; }
+    .tools { display: flex; gap: 8px; justify-content: center; padding: 0 0 12px; }
+    .tools button { font-size: 12px; padding: 8px 14px; }
+    @media (max-width: 640px) { .form, .cards { grid-template-columns: 1fr; } }
+    @media print {
+      body { background: #fff; }
+      header, .form, .tools, #msg { display: none; }
+      main { padding: 0; max-width: none; }
+      .cards { margin: 0; gap: 10mm; }
+      .card { border-width: 2px; }
+    }
+  </style>
+</head>
+<body>
+  <header><b>VANS</b><span>OFF THE WALL · GENERADOR DE QR PARA SUCURSALES</span></header>
+  <main>
+    <form class="form" id="f">
+      <div class="full">
+        <label for="base">Dirección del juego (URL base)</label>
+        <input id="base" type="url" value="https://www.vans.com.ar/spot/" required>
+        <small>La dirección donde está publicado el juego, sin parámetros.</small>
+      </div>
+      <div class="full">
+        <label for="stores">Sucursales (una por línea)</label>
+        <textarea id="stores" spellcheck="false">unicenter, Unicenter
+abasto, Abasto Shopping
+alto-palermo, Alto Palermo
+dot, Dot Baires</textarea>
+        <small>Formato: <code>código, Nombre para mostrar</code>. El código va en minúsculas y sin espacios (se usa en el parámetro <code>sucursal</code>). Si no ponés nombre, se usa el código.</small>
+      </div>
+      <div><label for="camp">Campaña (utm_campaign)</label><input id="camp" value="vans-spot"></div>
+      <div><label for="ecc">Texto del cartel</label><input id="cta" value="Escaneá y jugá"></div>
+      <div class="full"><button type="submit">Generar QR</button> <button type="button" class="alt" id="print">Imprimir</button> <span id="msg" class="err"></span></div>
+    </form>
+    <div class="cards" id="cards"></div>
+  </main>
+
+  <script src="qrcode.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var f = document.getElementById('f'), cards = document.getElementById('cards'), msg = document.getElementById('msg');
+
+      function slug(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+      function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+      function buildUrl(base, code, camp) {
+        var u;
+        try { u = new URL(base); } catch (e) { return null; }
+        u.searchParams.set('src', 'qr');
+        u.searchParams.set('sucursal', code);
+        u.searchParams.set('utm_source', 'qr');
+        u.searchParams.set('utm_medium', 'sucursal');
+        if (camp) u.searchParams.set('utm_campaign', camp);
+        return u.toString();
+      }
+
+      function qrSvg(text) {
+        var q = VS_QR.make(text), quiet = 4, n = q.size + quiet * 2, d = '';
+        for (var y = 0; y < q.size; y++) {
+          var x = 0;
+          while (x < q.size) {
+            if (q.get(x, y)) {
+              var s = x;
+              while (x < q.size && q.get(x, y)) x++;
+              d += 'M' + (s + quiet) + ' ' + (y + quiet) + 'h' + (x - s) + 'v1h-' + (x - s) + 'z';
+            } else x++;
+          }
+        }
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges"><rect width="' + n + '" height="' + n + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+      }
+
+      function generate() {
+        msg.textContent = '';
+        cards.innerHTML = '';
+        var base = document.getElementById('base').value.trim();
+        var camp = slug(document.getElementById('camp').value);
+        var cta = document.getElementById('cta').value || 'Escaneá y jugá';
+        var lines = document.getElementById('stores').value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+        if (!lines.length) { msg.textContent = 'Agregá al menos una sucursal.'; return; }
+        var html = '';
+        for (var i = 0; i < lines.length; i++) {
+          var parts = lines[i].split(','), code = slug(parts[0]), name = (parts.slice(1).join(',') || parts[0]).trim();
+          var url = buildUrl(base, code, camp);
+          if (!url) { msg.textContent = 'La dirección base no es válida.'; return; }
+          var svg;
+          try { svg = qrSvg(url); } catch (e) { msg.textContent = e.message; return; }
+          html += '<div class="card" data-code="' + esc(code) + '"><div class="top"><b>VANS</b><i>OFF THE WALL</i></div><div class="check"></div>' +
+            '<div class="qrwrap">' + svg + '</div>' +
+            '<p class="cta">' + esc(cta) + '</p><p class="sub">Apuntá la cámara del celu al código</p>' +
+            '<div class="store">' + esc(name) + '</div><div class="check"></div>' +
+            '<div class="url">' + esc(url) + '</div>' +
+            '<div class="tools"><button type="button" data-dl="' + esc(code) + '">Descargar SVG</button></div></div>';
+        }
+        cards.innerHTML = html;
+      }
+
+      f.addEventListener('submit', function (e) { e.preventDefault(); generate(); });
+      document.getElementById('print').addEventListener('click', function () { if (!cards.children.length) generate(); window.print(); });
+      cards.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-dl]');
+        if (!b) return;
+        var card = b.closest('.card'), svg = card.querySelector('.qrwrap svg').outerHTML;
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+        a.download = 'qr-vans-spot-' + b.getAttribute('data-dl') + '.svg';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      });
+      generate();
+    })();
+  </script>
+</body>
+</html>

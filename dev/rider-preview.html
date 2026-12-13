@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vans Spot · prueba de riders</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#111;color:#fff;font-family:'Archivo Black',Impact,'Arial Black',sans-serif;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh}
+  #hud{position:fixed;left:0;top:0;padding:8px 12px;pointer-events:none;text-shadow:0 1px 4px #000;font-size:13px;line-height:1.4;letter-spacing:.3px}
+  #hud b{color:#fff;background:#D3202F;padding:0 6px;margin-right:6px}
+  #bar{position:fixed;left:0;right:0;bottom:0;padding:8px 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}
+  select,button{font:inherit;font-size:12px;background:#000;color:#fff;border:1px solid #fff;padding:5px 8px;cursor:pointer}
+  button.on{background:#D3202F;border-color:#D3202F}
+  input[type=range]{width:min(34vw,360px)}
+  #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#111;font-size:18px;padding:20px;text-align:center;white-space:pre-wrap}
+  body.clean #bar, body.clean #hud{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<div id="bar">
+  <select id="sRider"></select><select id="sTrick"></select><select id="sCam"></select>
+  <input id="sT" type="range" min="0" max="1" step="0.005" value="0.5">
+  <button id="bPlay">Reproducir</button><button id="bSlow">Lenta</button><button id="bSeed">Otro skater</button>
+</div>
+<div id="err"></div>
+
+<script src="../three.min.js"></script>
+<script src="../js/config.js"></script>
+<script src="../js/render/riders.js"></script>
+<script src="../js/render/camera.js"></script>
+<script src="rider-preview.js"></script>
+</body>
+</html>

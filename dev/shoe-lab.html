@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vans Spot · laboratorio de zapatillas</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;background:#e9e5de;color:#111;font-family:'Archivo Black',Impact,'Arial Black',sans-serif}
+  h1{font-size:16px;margin:10px 14px 4px}
+  p{font:13px/1.4 system-ui,sans-serif;margin:0 14px 8px;color:#444}
+  #grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 10px 14px}
+  .cell{background:#f1ede6;position:relative;aspect-ratio:4/3;overflow:hidden}
+  .cell img,.cell canvas{width:100%;height:100%;object-fit:contain;display:block}
+  .cell span{position:absolute;left:6px;top:4px;font-size:11px;background:#D3202F;color:#fff;padding:1px 6px}
+  body.one #grid{grid-template-columns:repeat(2,1fr)}
+</style>
+</head>
+<body>
+<h1>Laboratorio de zapatillas</h1>
+<p>Foto de producto · modelo 3D de costado · modelo 3D en tres cuartos. Son los mismos modelos que usan los riders (VS_Riders.buildShoe).
+URL: <code>?only=old-skool|slip-on-checker|sk8-hi|knu-skool</code>, <code>&amp;platform=1</code>, <code>&amp;yaw=grados</code>.</p>
+<div id="grid"></div>
+<script src="../three.min.js"></script>
+<script src="../js/config.js"></script>
+<script src="../js/render/riders.js"></script>
+<script src="shoe-lab.js"></script>
+</body>
+</html>

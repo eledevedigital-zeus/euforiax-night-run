@@ -1,0 +1,9 @@
+// hitos de cada ciudad: node dev/hitos.cjs prefijo [ciudades]
+const { open } = require('./cdp.cjs'), fs = require('node:fs'), path = require('node:path');
+(async () => { const b = await open('http://localhost:4180/', { w: 1200, h: 800 });
+ for (const id of (process.argv[3] || 'buenos-aires,rosario,cordoba,cdmx,los-angeles,montevideo').split(',')) {
+  const r = await b.ev(`(async()=>{window.requestAnimationFrame=()=>0;document.getElementById('ui').style.display='none';const W=VS_World,lv=VS_LEVELS['${id}'];W.load(lv);await new Promise(r=>setTimeout(r,2500));const w=760,h=520;W.renderer.setPixelRatio(1);W.renderer.setSize(w,h,false);W.camera.aspect=w/h;W.camera.fov=58;W.camera.updateProjectionMatrix();const sky=W.scene.children.find(o=>o.material&&o.material.uniforms&&o.material.uniforms.horizon);
+   const L=lv.landmarks.slice(0,8),sp=lv.spawn,V=L.map(m=>{const d=Math.hypot(m.x-sp.x,m.z-sp.z)||1,k=Math.min(d,34);return [m.x+(sp.x-m.x)/d*k,4,m.z+(sp.z-m.z)/d*k,m.x,8,m.z]});
+   const c=document.createElement('canvas'),R=Math.ceil(V.length/2);c.width=w*2;c.height=h*R;const g=c.getContext('2d');V.forEach((v,n)=>{W.setFocus((v[0]+v[3])/2,(v[2]+v[5])/2);const p=()=>{W.camera.position.set(v[0],v[1],v[2]);W.camera.lookAt(v[3],v[4],v[5]);W.camera.updateMatrixWorld()};for(let i=0;i<3;i++){p();W.update(.016,null)}p();VS_FX.render(sky);g.drawImage(W.renderer.domElement,(n%2)*w,(n>>1)*h,w,h);g.fillStyle='#f00';g.font='20px Arial';g.fillText(L[n].id,(n%2)*w+8,(n>>1)*h+24)});window.__j=c.toDataURL('image/jpeg',.88);return L.map(l=>l.id).join()})()`);
+  const d = await b.ev('window.__j'); fs.writeFileSync(path.join(__dirname, '_shots', (process.argv[2] || 'hi') + '-' + id + '.jpg'), Buffer.from(d.split(',')[1], 'base64')); console.log(id, r); }
+ await b.close(); })().catch(e => { console.error(e); process.exit(1); });

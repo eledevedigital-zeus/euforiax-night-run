@@ -1,0 +1,7 @@
+// ms por cuadro reales (con espera de GPU) en escritorio 1600x900 y en modo celular
+const { open } = require('./cdp.cjs');
+(async () => { for (const [n, o] of [['compu 1600x900', { w: 1600, h: 900 }], ['celular', { w: 844, h: 390, dpr: 2, mobile: true }]]) { const b = await open('http://localhost:4180/', o);
+  console.log(n, await b.ev(`(async()=>{window.requestAnimationFrame=()=>0;const W=VS_World,g=W.renderer.getContext();let i=g.getExtension('WEBGL_debug_renderer_info');const out=[i?g.getParameter(i.UNMASKED_RENDERER_WEBGL):'', 'fx '+VS_FX.on];const px=new Uint8Array(4);
+   for(const id of Object.keys(VS_LEVELS)){const lv=VS_LEVELS[id];let t0=performance.now();W.load(lv);const tl=performance.now()-t0;await new Promise(r=>setTimeout(r,1500));const s=VS_Sim.create(lv,{vehicle:'skate'}),R=VS_Riders.create(W.scene,{vehicle:'skate',outfitId:'old-skool',character:{gender:'m',seed:3}}),C=VS_Camera.create(W.camera);C.reset(s);
+    const fr=()=>{VS_Sim.step(s,{steer:.3,drive:1},1/60);R.update(s,1/60);C.update(s,1/60);W.update(1/60,s);W.render();g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px)};for(let k=0;k<20;k++)fr();t0=performance.now();for(let k=0;k<60;k++)fr();out.push(id+' '+((performance.now()-t0)/60).toFixed(1)+'ms carga '+tl.toFixed(0)+' calls '+W.stats.drawCalls+' tri '+W.stats.triangles);R.dispose();}
+   return out.join(' | ')})()`), b.errors.filter(e => !/warning/.test(e))); await b.close(); } })().catch(e => { console.error(e); process.exit(1); });
