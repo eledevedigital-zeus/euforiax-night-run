@@ -14,7 +14,7 @@
     gravity: 15, jumpV: 5.0, stepUp: 0.32,
     radius: 0.34,
     pickR: 1.35,
-    doorDance: 3.5,
+    doorDance: 5.0,           // v2: baile de puerta de 5 s (reloj pausado)
     moveDur: 1.0,             // un paso de baile libre (loop ~1 s)
     danceMaxSpeed: 3.0,       // por encima de esto no se puede bailar (corriendo)
     danceCrawl: 1.0,          // bailando se avanza a lo sumo esto
@@ -22,6 +22,7 @@
     movePts: 60, nearClubBonus: 2, nearDance: 12, nearHear: 30,
     multStep: 0.25, multMax: 4,
     letterPts: 500, efxPts: 1500, secPts: 25,
+    storeR: 5, storeRearm: 8, storePts: 100, storeHear: 30,
   };
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -51,6 +52,7 @@
       var k = cl[i];   // w a lo ancho de la fachada (eje local x), d hacia adentro (eje local z; la puerta mira a +z local)
       boxes.push({ cx: k.x, cz: k.z, hw: k.w / 2, hd: k.d / 2, c: Math.cos(k.rot || 0), s: Math.sin(k.rot || 0), h: k.h || 10 });
     }
+    if (lv.store) { var sv = lv.store; boxes.push({ cx: sv.x, cz: sv.z, hw: sv.w / 2, hd: sv.d / 2, c: Math.cos(sv.rot || 0), s: Math.sin(sv.rot || 0), h: sv.h || 9 }); }
     var co = lv.colliders || [];
     for (i = 0; i < co.length; i++) {
       var o = co[i];
@@ -120,23 +122,53 @@
     var lv = level || {}, sp = lv.spawn || { x: 0, z: 0, heading: 0 };
     var seconds = (lv.session && lv.session.seconds) || 60;
     var picks = (lv.pickups || []).slice().sort(function (a, b) { return 'EFX'.indexOf(a.letter) - 'EFX'.indexOf(b.letter); });
-    return {
+    var st0 = {
       level: lv, levelId: lv.id, character: opts.character || null, vehicle: 'foot',
       x: sp.x, y: groundAt(lv, sp.x, sp.z), z: sp.z, heading: sp.heading || 0,
       speed: 0, vy: 0, grounded: true, moving: false, running: false, surface: surfaceAt(lv, sp.x, sp.z),
       dance: null,
       score: 0, combo: { count: 0, multiplier: 1, pending: 0 },
       seconds: seconds, timeLeft: seconds, done: false, completed: false,
-      letters: '', mission: { next: picks.length ? picks[0].letter : null, elapsed: 0, time: 0, completed: false },
+      letters: '', mission: { next: picks.length ? picks[0].letter : null, elapsed: 0, time: 0, completed: false, target: null },
       nearClub: null,
+      nearStore: null,       // { id, dist, inside } si la vidriera está a < 30 m (inside = dist < 5)
+      storeVisits: 0,
       events: [],
       stats: { moves: 0, maxCombo: 0, jumps: 0, distance: 0, letters: 0, danceTime: 0 },
       // compatibilidad con módulos heredados de Vans (siempre neutros)
       pitch: 0, lean: 0, spin: 0, bail: 0, trick: null, grinding: null, manual: false,
       time: 0,
       _prev: {}, _solids: buildSolids(lv), _clubs: lv.clubs || [], _picks: picks,
-      _sinceMove: 99, _nextKind: null, _wallHit: 0, _runT: 0, _airT: 0,
+      _sinceMove: 99, _nextKind: null, _wallHit: 0, _runT: 0, _airT: 0, _storeArmed: true,
     };
+    updateTarget(st0);
+    return st0;
+  }
+
+  // flecha/brújula: hacia la letra activa. angle con la misma convención que heading (adelante = (sin a, 0, cos a))
+  function updateTarget(st) {
+    var nx = st.mission.next, p = null;
+    if (nx) for (var i = 0; i < st._picks.length; i++) if (st._picks[i].letter === nx) { p = st._picks[i]; break; }
+    if (!p) { st.mission.target = null; return; }
+    var dx = p.x - st.x, dz = p.z - st.z, t = st.mission.target;
+    if (!t || t.letter !== nx) t = st.mission.target = { letter: nx, x: p.x, z: p.z, dist: 0, angle: 0 };
+    t.dist = Math.sqrt(dx * dx + dz * dz); t.angle = Math.atan2(dx, dz);
+  }
+
+  // tienda: entrar a < 5 m de la vidriera emite storeVisit (first:true una vez por partida, +100). Se rearma al alejarse > 8 m.
+  function updateStore(st) {
+    var sv = st.level.store, w = sv && (sv.window || sv.door || sv);
+    if (!w) { st.nearStore = null; return; }
+    var d = Math.hypot(st.x - w.x, st.z - w.z);
+    if (d > C.storeHear) st.nearStore = null;
+    else { if (!st.nearStore) st.nearStore = { id: sv.id || 'efx-store', dist: d, inside: false }; st.nearStore.dist = d; st.nearStore.inside = d < C.storeR; }
+    if (st._storeArmed && d < C.storeR) {
+      st._storeArmed = false;
+      var first = st.storeVisits === 0;
+      st.storeVisits++;
+      if (first) st.score += C.storePts;
+      emit(st, { type: 'storeVisit', first: first, points: first ? C.storePts : 0, storeId: sv.id || 'efx-store' });
+    } else if (!st._storeArmed && d > C.storeRearm) st._storeArmed = true;
   }
 
   function emit(st, ev) { st.events.push(ev); }
@@ -199,6 +231,7 @@
       st.y = groundAt(lv, st.x, st.z); st.grounded = true;
       st.stats.danceTime += dt;
       nearestClub(st);
+      updateTarget(st);
       if (dance.t >= 1) {
         st.dance = null;
         if (st.mission.completed) { st.done = true; st.completed = true; }
@@ -296,6 +329,7 @@
     st.running = st.speed > C.walk + 0.8;
     st.surface = surfaceAt(lv, st.x, st.z);
     nearestClub(st);
+    updateStore(st);
 
     // ---------- letras (en orden: sólo la activa se puede juntar)
     var nx = st.mission.next;
@@ -308,6 +342,7 @@
         break;
       }
     }
+    updateTarget(st);
     return st;
   }
 

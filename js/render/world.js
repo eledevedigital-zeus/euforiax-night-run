@@ -1,4 +1,5 @@
-// EFX Night Run · VS_World — renderer, escena nocturna, ciudad procedural, boliches, letras E/F/X y decoración LGBT+.
+// EFX Night Run · VS_World — renderer, escena de «hora rosa» (v2), ciudad procedural, boliches, tienda EuforiaX, letras E/F/X,
+// guía (flecha + haz), mobiliario urbano, carteles y pantallas EuforiaX, fueguitos y decoración LGBT+.
 // Three.js r15x global (solo core). Todo procedural: geometrías fusionadas por material, Points para los brillos,
 // calcos aditivos para los reflejos de neón en el piso mojado. Contrato: docs/SPEC-EFX.md.
 //   VS_World.init(canvas) -> {available}     VS_World.load(level)      VS_World.update(dt, simState|null)
@@ -100,6 +101,7 @@ window.VS_World = (() => {
     cyl6: new T.CylinderGeometry(0.5, 0.5, 1, 6, 1),
     cone: new T.ConeGeometry(0.5, 1, 8, 1),
     sphere: new T.SphereGeometry(0.5, 10, 7),
+    torus: new T.TorusGeometry(0.5, 0.18, 6, 14),
   };
   function box(b, M, x, y, z, w, h, d, color, ry = 0, rx = 0, rz = 0) { b.addGeo(G.box, place(M, x, y, z, w, h, d, ry, rx, rz), color); }
   function cyl(b, M, x, y, z, r, h, color, geo = G.cyl) { b.addGeo(geo, place(M, x, y, z, r * 2, h, r * 2), color); }
@@ -112,30 +114,34 @@ window.VS_World = (() => {
   }
 
   // ---------------------------------------------------------------- estado global
-  let renderer = null, scene = null, camera = null, canvas = null, sky = null, hemi = null, moon = null;
+  let renderer = null, scene = null, camera = null, canvas = null, sky = null, hemi = null, moon = null, amb = null;
   let lastW = 0, lastH = 0, lastDpr = 0, level = null, root = null, disposables = [], ctx = null;
   let time = 0, lastUpdateAt = 0, skipNextRender = false, lastShowT = null, player = null, cheerLv = 0;
   const uTime = { value: 0 }, uBeat = { value: new T.Vector4(0, 0, 0, 0) }, uPx = { value: 400 };
-  const moonDir = V3(-0.45, 0.62, 0.64).normalize();
+  const moonDir = V3(-0.62, 0.16, 0.77).normalize();   // v2: sol bajo de atardecer (oeste-norte)
   const clubIndex = {};
 
   // ---------------------------------------------------------------- cielo nocturno
   function makeSky() {
     const mat = new T.ShaderMaterial({
       side: T.BackSide, depthWrite: false, depthTest: false, fog: false,
-      uniforms: { horizon: { value: new T.Color('#3a1c6e') }, zenith: { value: new T.Color('#070a24') }, glow: { value: new T.Color('#ff2bd6') }, moonDir: { value: moonDir }, uTime },
+      uniforms: { horizon: { value: new T.Color('#ffb27a') }, mid: { value: new T.Color('#e0483e') }, zenith: { value: new T.Color('#3d2470') }, fogC: { value: new T.Color('#c27a86') }, glow: { value: new T.Color('#ff6a3a') }, moonDir: { value: moonDir }, uTime },
       vertexShader: 'varying vec3 vP;void main(){vP=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}',
       fragmentShader: [
-        'uniform vec3 horizon,zenith,glow,moonDir;uniform float uTime;varying vec3 vP;',
+        'uniform vec3 horizon,mid,zenith,fogC,glow,moonDir;uniform float uTime;varying vec3 vP;',
         'float hs(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}',
         'void main(){vec3 p=normalize(vP);float h=p.y;',
-        'vec3 c=mix(horizon,zenith,pow(smoothstep(-0.02,0.7,h),0.6));',
-        'c+=glow*0.16*exp(-max(h,0.)*9.);',                             // resplandor de la ciudad
-        'vec3 q=floor(p*220.);float s=hs(q);float tw=0.6+0.4*sin(uTime*2.+s*40.);',
-        'c+=vec3(0.85,0.85,1.)*step(0.9965,s)*smoothstep(0.08,0.4,h)*tw*1.2;',
+        // degradé de atardecer: durazno (horizonte) -> rojo fuego -> violeta (cenit)
+        'float u=clamp(h,0.,1.);vec3 c=mix(horizon,mid,smoothstep(0.0,0.2,u));c=mix(c,zenith,smoothstep(0.16,0.75,u));',
         'float d=max(dot(p,normalize(moonDir)),0.);',
-        'c+=vec3(0.75,0.72,1.)*(pow(d,40.)*0.25+pow(d,400.)*0.4);c=mix(c,vec3(1.6,1.55,1.8),smoothstep(0.99955,0.9997,d));',
-        'c=mix(horizon*0.55,c,smoothstep(-0.12,0.02,h));',
+        'c+=glow*(pow(d,6.)*0.35+pow(d,60.)*0.5)*(1.-smoothstep(0.,0.5,u));',     // resplandor del sol bajo
+        'c=mix(c,vec3(2.2,1.7,1.2),smoothstep(0.9986,0.9992,d));',
+        // nubes finas estiradas, iluminadas desde abajo
+        'float n=sin(p.x*9.+sin(p.z*7.)*1.3)*sin(p.z*11.+p.x*3.)*0.5+0.5;float cl=smoothstep(0.62,0.9,n)*smoothstep(0.05,0.18,u)*(1.-smoothstep(0.35,0.6,u));',
+        'c=mix(c,vec3(1.,0.62,0.55),cl*0.35);',
+        'vec3 q=floor(p*220.);float s=hs(q);float tw=0.6+0.4*sin(uTime*2.+s*40.);',
+        'c+=vec3(1.,0.95,1.)*step(0.998,s)*smoothstep(0.5,0.85,u)*tw*0.7;',
+        'c=mix(fogC,c,smoothstep(-0.04,0.06,h));',
         'gl_FragColor=vec4(c,1.);',
         '#include <tonemapping_fragment>',
         '#include <colorspace_fragment>',
@@ -171,12 +177,14 @@ window.VS_World = (() => {
     renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
     renderer.shadowMap.enabled = false;   // de noche las sombras las hacen los calcos (charcos de luz y sombra de contacto)
     scene = new T.Scene();
-    scene.background = new T.Color('#1a1036');
-    scene.fog = new T.FogExp2('#1a1036', 0.012);
+    scene.background = new T.Color('#c27a86');
+    scene.fog = new T.FogExp2('#c27a86', 0.0055);
     camera = new T.PerspectiveCamera(60, 1, 0.2, isTouch() ? 420 : 700);
     camera.position.set(0, 4, -40); camera.lookAt(0, 3, 0);
-    hemi = new T.HemisphereLight('#7a68d0', '#2a1a34', 2.2); scene.add(hemi);
-    moon = new T.DirectionalLight('#9a9cff', 0.55); moon.position.copy(moonDir).multiplyScalar(100); scene.add(moon);
+    // hora rosa: cielo cálido arriba, rebote rosado abajo, sol bajo durazno y un piso de ambiente para que nada quede negro
+    hemi = new T.HemisphereLight('#ffd0dc', '#7a4a66', 2.7); scene.add(hemi);
+    amb = new T.AmbientLight('#ffe2e8', 0.4); scene.add(amb);
+    moon = new T.DirectionalLight('#ffb48a', 1.6); moon.position.copy(moonDir).multiplyScalar(100); scene.add(moon);
     sky = makeSky(); scene.add(sky);
     W.scene = scene; W.camera = camera; W.renderer = renderer; W.available = true;
     if (window.VS_FX) VS_FX.init(renderer, scene, camera, { touch: isTouch(), gfx: GFX });
@@ -190,6 +198,7 @@ window.VS_World = (() => {
     if (o.exposure != null) renderer.toneMappingExposure = o.exposure;
     if (o.hemi != null) hemi.intensity = o.hemi;
     if (o.moon != null) moon.intensity = o.moon;
+    if (o.ambient != null) amb.intensity = o.ambient;
     if (o.fog != null) scene.fog.density = o.fog;
     if (o.bloom != null && window.VS_FX) VS_FX.bloom = o.bloom;
     if (o.lights != null && ctx) ctx.lightK = o.lights;
@@ -266,13 +275,43 @@ window.VS_World = (() => {
       M.points = tr(pointsMaterial(tx(VT.radial())));
       M.radial = M.points.uniforms.map.value;
       M.letterFace = tx(VT.letterFace());
+      // v2: tienda, cartel de neón de techo, pantallas LED, banners, charcos, logo pintado y fueguitos
+      if (VT.storeAtlas) {
+        M.store = tr(new T.MeshBasicMaterial({ map: tx(VT.storeAtlas('assets/productos/')), color: new T.Color(0.95, 0.95, 0.95) }));
+        M.roof = tr(pulseify(new T.MeshBasicMaterial({ map: tx(VT.neonWordmark()), transparent: true, depthWrite: false, toneMapped: false, color: new T.Color(1.8, 1.8, 1.8) }), 'roof', 1.0));
+        const led = VT.ledScreens(); tx(led.map); ctx.led = led;
+        M.screens = tr(new T.MeshBasicMaterial({ map: led.map, toneMapped: false, color: new T.Color(1.35, 1.35, 1.35) }));
+        const bn = tx(VT.banners());
+        M.banners = tr(new T.MeshLambertMaterial({ map: bn, emissiveMap: bn, emissive: new T.Color('#ffffff'), emissiveIntensity: 0.55, side: T.DoubleSide }));
+        M.puddle = tr(new T.MeshPhongMaterial({ color: '#16121a', specular: new T.Color('#ffd8c8'), shininess: 140, envMap: env, reflectivity: 0.28, combine: T.MixOperation, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+        M.logo = tr(new T.MeshLambertMaterial({ map: tx(VT.logoDecal()), transparent: true, depthWrite: false, emissive: new T.Color('#2a1010'), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+        M.flames = tr(flameMaterial(tx(VT.flame())));
+      }
     } else {
       M.facade = M.solid; M.shops = M.solid; M.signs = M.glow; M.billboards = M.glow; M.flag = M.solid; M.mural = M.solid;
       M.points = null;
     }
+    M.store = M.store || M.glow; M.roof = M.roof || M.glow; M.screens = M.screens || M.glow; M.banners = M.banners || M.solid; M.puddle = M.puddle || M.metal; M.logo = M.logo || M.paint;
     return M;
   }
   function uniq(a) { return a.filter((x, i) => a.indexOf(x) === i); }
+  // fueguitos: Points aditivos que titilan y se mecen (una sola llamada para todas las llamas)
+  function flameMaterial(map) {
+    return new T.ShaderMaterial({
+      uniforms: { map: { value: map }, uTime, uPx },
+      vertexShader: [
+        'attribute float size;attribute float phase;attribute vec3 color;uniform float uTime;uniform float uPx;varying vec3 vC;varying float vPh;',
+        'void main(){float f=0.86+0.1*sin(uTime*9.+phase*7.)+0.06*sin(uTime*23.+phase*3.);vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;',
+        'float d=-mv.z;gl_PointSize=clamp(size*f*uPx/max(d,0.5),0.,400.);vC=color*(1.0-smoothstep(150.,360.,d));vPh=phase;}',
+      ].join('\n'),
+      fragmentShader: [
+        'uniform sampler2D map;uniform float uTime;varying vec3 vC;varying float vPh;',
+        'void main(){vec2 uv=gl_PointCoord;float up=1.-uv.y;uv.x+=sin(uTime*6.+vPh*5.+up*6.)*0.07*up+sin(uTime*13.+vPh)*0.02*up;',
+        'uv.y+=sin(uTime*8.+vPh*2.)*0.03*up;float a=texture2D(map,uv).a;vec3 c=mix(vC,vec3(1.,0.92,0.62),a*a*0.85);gl_FragColor=vec4(c*a,1.);}',
+      ].join('\n'),
+      transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, toneMapped: false,
+    });
+  }
   function waveMat(m) {
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = uTime;
@@ -287,12 +326,14 @@ window.VS_World = (() => {
   const BUILDERS = {
     solid: 'solid', metal: 'metal', asphalt: 'asphalt', sidewalk: 'sidewalk', paint: 'paint', glow: 'glow', add: 'add',
     facade: 'facade', shops: 'shops', signs: 'signs', billboards: 'billboards', chrome: 'chrome', flag: 'flag', mural: 'mural',
+    store: 'store', roof: 'roof', screens: 'screens', banners: 'banners', puddle: 'puddle', logo: 'logo',
   };
   function makeContext(lv) {
-    ctx = { level: lv, rnd: rng(hash(lv.id || 'efx')), builders: {}, points: { pos: [], col: [], size: [], ph: [] }, updaters: [], lights: [], letters: [], beams: [], lightK: 1 };
+    ctx = { level: lv, rnd: rng(hash(lv.id || 'efx')), builders: {}, points: { pos: [], col: [], size: [], ph: [] }, flames: { pos: [], col: [], size: [], ph: [] }, updaters: [], lights: [], letters: [], beams: [], lightK: 1 };
     ctx.M = makeMaterials(lv);
     ctx.b = (k) => ctx.builders[k] || (ctx.builders[k] = new Builder());
     ctx.halo = (x, y, z, color, size, phase = -1) => { const c = col(color); ctx.points.pos.push(x, y, z); ctx.points.col.push(c.r, c.g, c.b); ctx.points.size.push(size); ctx.points.ph.push(phase); };
+    ctx.flame = (x, y, z, size, color = '#ff5a1e', phase) => { const c = col(color), F = ctx.flames; F.pos.push(x, y, z); F.col.push(c.r, c.g, c.b); F.size.push(size); F.ph.push(phase == null ? (x * 1.7 + z * 0.9) % 6.28 : phase); };
     ctx.add = (o) => { root.add(o); return o; };
     ctx.track = (d) => { disposables.push(d); return d; };
     return ctx;
@@ -301,7 +342,7 @@ window.VS_World = (() => {
     const order = { asphalt: 0, sidewalk: 1, paint: 2, solid: 3, metal: 4, facade: 5, shops: 6, chrome: 7, flag: 8, mural: 9, glow: 10, signs: 11, billboards: 12, add: 13 };
     Object.keys(ctx.builders).forEach((k) => {
       const mat = ctx.M[BUILDERS[k] || k]; if (!mat) return;
-      const mesh = ctx.builders[k].build(mat, { renderOrder: k === 'add' ? 5 : k === 'signs' ? 6 : undefined });
+      const mesh = ctx.builders[k].build(mat, { renderOrder: k === 'add' ? 5 : k === 'signs' || k === 'roof' ? 6 : k === 'logo' || k === 'puddle' ? 1 : undefined });
       if (!mesh) return;
       mesh.name = 'efx-' + k; mesh.userData.order = order[k];
       disposables.push(mesh.geometry); root.add(mesh);
@@ -314,6 +355,16 @@ window.VS_World = (() => {
       g.setAttribute('size', new T.Float32BufferAttribute(P.size, 1));
       g.setAttribute('phase', new T.Float32BufferAttribute(P.ph, 1));
       const pts = new T.Points(g, ctx.M.points); pts.frustumCulled = false; pts.renderOrder = 7; pts.name = 'efx-halos';
+      disposables.push(g); root.add(pts);
+    }
+    const FL = ctx.flames;
+    if (ctx.M.flames && FL.size.length) {
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(FL.pos, 3));
+      g.setAttribute('color', new T.Float32BufferAttribute(FL.col, 3));
+      g.setAttribute('size', new T.Float32BufferAttribute(FL.size, 1));
+      g.setAttribute('phase', new T.Float32BufferAttribute(FL.ph, 1));
+      const pts = new T.Points(g, ctx.M.flames); pts.frustumCulled = false; pts.renderOrder = 8; pts.name = 'efx-flames';
       disposables.push(g); root.add(pts);
     }
   }
@@ -451,6 +502,16 @@ window.VS_World = (() => {
           sb.quad(V3(bx + nx * 0.02, 0, bz + nz * 0.02), V3(ax + nx * 0.02, 0, az + nz * 0.02), V3(ax + nx * 0.02, 3.75, az + nz * 0.02), V3(bx + nx * 0.02, 3.75, bz + nz * 0.02), '#ffffff', [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]]);
           // pilar entre locales
           box(so, null, ax + nx * 0.12, 1.9, az + nz * 0.12, Math.abs(nz) * 0.0 + 0.32, 3.8, 0.32, '#3b3546');
+          // toldo de color sobre el local (v2)
+          if (cell !== 0 && cell !== 3) {
+            const AC = ['#7a0a14', '#e8dccc', '#141014', '#b0001c', '#2a4a3a', '#d8a040'][(bi + i) % 6], ext = 1.1;
+            const a0 = V3(ax + nx * 0.06, 3.55, az + nz * 0.06), b0 = V3(bx + nx * 0.06, 3.55, bz + nz * 0.06), b1 = V3(bx + nx * ext, 3.0, bz + nz * ext), a1 = V3(ax + nx * ext, 3.0, az + nz * ext);
+            const sh = 0.35 * Math.hypot(dx, dz) / 6;
+            const A0 = V3(a0.x + (bx - ax) * 0.06, a0.y, a0.z + (bz - az) * 0.06), B0 = V3(b0.x - (bx - ax) * 0.06, b0.y, b0.z - (bz - az) * 0.06), B1 = V3(b1.x - (bx - ax) * 0.06, b1.y, b1.z - (bz - az) * 0.06), A1 = V3(a1.x + (bx - ax) * 0.06, a1.y, a1.z + (bz - az) * 0.06);
+            so.quad(B0, A0, A1, B1, AC); so.quad(A0, B0, B1, A1, AC);
+            so.quad(V3(B1.x, 2.72, B1.z), V3(A1.x, 2.72, A1.z), A1, B1, AC); so.quad(V3(A1.x, 2.72, A1.z), V3(B1.x, 2.72, B1.z), B1, A1, AC);
+            void sh;
+          }
           // reflejo de la vidriera en la vereda mojada (sólo las encendidas)
           if (cell !== 0 && cell !== 3) addDecal((ax + bx) / 2 + nx * 1.6, (az + bz) / 2 + nz * 1.6, 4.4, 3.2, Math.atan2(nx, nz), ['#ffd08a', '#fff1c2', '#ffb35c', '#ffd08a', '#ffd08a', '#ff5fd0', '#99ffff', '#e9fff0'][cell], 0.16, 'streak', -1, 3);
         }
@@ -459,6 +520,19 @@ window.VS_World = (() => {
         const m0 = V3(x1 + nx * 0.05, 3.78, z1 + nz * 0.05), m1 = V3(x2 + nx * 0.05, 3.78, z2 + nz * 0.05), m2 = V3(x2 + nx * 0.9, 3.95, z2 + nz * 0.9), m3 = V3(x1 + nx * 0.9, 3.95, z1 + nz * 0.9);
         so.quad(m0, m1, m2, m3, '#2a2532'); so.quad(m0, m3, m2, m1, '#2a2532');
         void cs;
+        // balcones con baranda en algunas ventanas (v2): las ventanas caen cada 3 m desde la esquina, pisos de 3,2 m desde 3,75 m
+        const me = ctx.b('metal'), tx = (x2 - x1) / L, tz = (z2 - z1) / L;
+        for (let a = 1.5; a < L - 1; a += 3) for (let y = 3.75 + 3.2 + 0.45; y < h - 2.5; y += 3.2) {
+          if (rnd() > 0.24) continue;
+          const px = x1 + tx * a, pz = z1 + tz * a, bw = 2.3, ry = Math.atan2(tx, tz);
+          box(so, null, px + nx * 0.42, y - 0.08, pz + nz * 0.42, Math.abs(tz) * 0.84 + Math.abs(tx) * bw, 0.16, Math.abs(tx) * 0.84 + Math.abs(tz) * bw, '#4a3e48');
+          const c0 = [px - tx * bw / 2 + nx * 0.82, pz - tz * bw / 2 + nz * 0.82], c1 = [px + tx * bw / 2 + nx * 0.82, pz + tz * bw / 2 + nz * 0.82];
+          rod(me, null, [c0[0], y + 0.95, c0[1]], [c1[0], y + 0.95, c1[1]], 0.03, '#1a1418');
+          for (let k = 0; k <= 4; k++) { const t2 = k / 4, qx = lerp(c0[0], c1[0], t2), qz = lerp(c0[1], c1[1], t2); rod(me, null, [qx, y, qz], [qx, y + 0.95, qz], 0.014, '#1a1418'); }
+          for (const c of [c0, c1]) rod(me, null, [c[0], y + 0.95, c[1]], [c[0] - nx * 0.8, y + 0.95, c[1] - nz * 0.8], 0.03, '#1a1418');
+          if (rnd() < 0.5) { so.addGeo(G.sphere, place(null, px + nx * 0.6 + tx * 0.7, y + 0.3, pz + nz * 0.6 + tz * 0.7, 0.5, 0.45, 0.5), '#3a6a3a'); ctx.b('glow').addGeo(G.sphere, place(null, px + nx * 0.65 + tx * 0.7, y + 0.52, pz + nz * 0.65 + tz * 0.7, 0.1, 0.1, 0.1), '#ff3a4a'); }
+          void ry;
+        }
       }
       // techo, parapeto y cosas de azotea
       so.floor(r.x1, r.z1, r.x2, r.z2, h, '#1c1824');
@@ -486,7 +560,7 @@ window.VS_World = (() => {
     const F = clubFrame(c), so = ctx.b('solid'), gl = ctx.b('glow'), me = ctx.b('metal'), sg = ctx.b('signs');
     const pal = c.palette || {}, neon = col(pal.neon || '#ff2bd6'), alt = col(pal.alt || '#7b2cff');
     const w = c.w, d = c.d, h = c.h, fz = d / 2;           // fachada en z local = d/2
-    const body = { 'club-efx': '#140c1e', 'pride-room': '#1a1224', 'latex-bar': '#170709', velvet: '#160a22' }[c.id] || '#151020';
+    const body = { 'club-efx': '#2a161c', 'pride-room': '#2a2036', 'latex-bar': '#2c1012', velvet: '#26182e' }[c.id] || '#251a24';
     box(so, F, 0, h / 2, 0, w, h, d, body);
     box(so, F, 0, h + 0.4, fz - 0.3, w, 0.8, 0.6, '#0e0a14');
     // zócalo brillante y vereda frente a la puerta (alfombra)
@@ -544,6 +618,8 @@ window.VS_World = (() => {
     for (const s of [-1, 1]) { const e = local(F, s * (w / 2 - inset), 0, fz + 0.2); addDecal(e.x, e.z, 1.4, 7, (c.rot || 0) + Math.PI, neon, 0.3, 'streak', i); }
     // halo grande de la puerta y luz real (late)
     const hp = local(F, 0, 2.2, fz + 0.6); ctx.halo(hp.x, hp.y, hp.z, alt.clone().multiplyScalar(0.6), 3.2, i);
+    // antorchas (fueguitos) a los lados de la puerta (v2)
+    for (const s of [-1, 1]) torch(F, s * (dw / 2 + 0.75), 2.7, fz + 0.05);
     const L = new T.PointLight(neon.getHex(), 1, 26, 2); const lp = local(F, 0, 3.0, fz + 2.6); L.position.copy(lp); ctx.add(L);
     ctx.lights.push({ light: L, i, base: 160 });
     // reflectores en la azotea (haces que barren el cielo con la niebla)
@@ -613,6 +689,15 @@ window.VS_World = (() => {
         }
       }
     }
+    // curiosos mirando la vidriera de la tienda
+    const S = lv.store;
+    if (S && S.window) {
+      const n = V3(Math.sin(S.rot || 0), 0, Math.cos(S.rot || 0)), tx = n.z, tz = -n.x;
+      [[-2.4, 1.3, 0], [-1.6, 1.6, 7], [3.6, 1.4, 1]].forEach(([a, off, act]) => {
+        const x = S.window.x + tx * a - n.x * (1.6 - off), z = S.window.z + tz * a - n.z * (1.6 - off);
+        people.push({ x, z, yaw: (S.rot || 0) + Math.PI + (rnd() - 0.5) * 0.5, act, ph: rnd() * 6 });
+      });
+    }
     try {
       const crowd = VS_Crowd.create({ T, people, low: isTouch(), seed: 31, groundY: (x, z) => gh(lv, x, z) });
       ctx.crowd = crowd; root.add(crowd.group);
@@ -634,6 +719,11 @@ window.VS_World = (() => {
       ctx.halo(hx, y0 + hgt - 0.05, hz, '#ffcf96', 1.5);
       addDecal(hx, hz, 8, 8, 0, '#ffb870', 0.42, 'pool', -1, 4);
       addDecal(hx + toX * 2.6, hz + toZ * 2.6, 1.6, 5.5, Math.atan2(toX, toZ), '#ffcf96', 0.3, 'streak', -1, 3);
+      // banderín EFX colgado del poste (v2): brazo corto hacia la calle y banner vertical de doble faz, de cara al sentido de la vereda
+      const bnb = ctx.b('banners'), along = Math.atan2(toZ === 0 ? 0 : 1, toZ === 0 ? 1 : 0), k = (Math.round(L.x * 7 + L.z) % 4 + 4) % 4;
+      const Fb = frameAt(L.x + toX * 0.42, L.z + toZ * 0.42, along, y0);
+      rod(me, null, [L.x, y0 + 4.75, L.z], [L.x + toX * 0.75, y0 + 4.75, L.z + toZ * 0.75], 0.025, '#2a2834');
+      bannerQuad(bnb, Fb, 0, 2.95, 0, 0.55, 1.75, [0, 1, 3, 2][k]);
     }
   }
   function buildTrees(lv) {
@@ -687,6 +777,38 @@ window.VS_World = (() => {
         box(gl, F, 0, 2.85, o.d / 2 + 0.02, o.w * 0.9, 0.22, 0.04, '#ff2bd6');
         for (let k = -3; k <= 3; k++) { const p = local(F, k * 0.7, 2.6, o.d / 2 + 0.4); ctx.halo(p.x, p.y, p.z, '#ffe6c8', 0.5); }
         const fp = local(F, 0, 0, o.d / 2 + 1.6); addDecal(fp.x, fp.z, 4.5, 3, o.rot || 0, '#ffd9a0', 0.22, 'pool', -1, 2);
+      } else if (o.model === 'busstop') {
+        // refugio: techo con filete rojo, vidrio trasero, banco y afiche iluminado mirando al sur (a quien viene caminando)
+        const fc = o.face || -1, hw = o.w / 2, hd = o.d / 2, back = o.x - fc * hw;
+        for (const sz of [-1, 1]) { box(me, null, back, y0 + 1.25, o.z + sz * (hd - 0.06), 0.08, 2.5, 0.08, '#1a1418'); box(me, null, o.x + fc * hw * 0.8, y0 + 1.25, o.z + sz * (hd - 0.06), 0.08, 2.5, 0.08, '#1a1418'); }
+        box(me, null, o.x, y0 + 2.55, o.z, o.w + 0.2, 0.1, o.d + 0.2, '#141014');
+        gl.phase = -1; box(gl, null, o.x + fc * (hw + 0.1), y0 + 2.5, o.z, 0.04, 0.07, o.d + 0.2, '#e0102a');
+        box(ch, null, back, y0 + 1.4, o.z, 0.03, 1.9, o.d - 0.3, '#ffffff');
+        box(so, null, back + fc * 0.3, y0 + 0.46, o.z, 0.42, 0.06, o.d * 0.7, '#3a2a2e');
+        // afiche (atlas de banners: 4 = EFX15, 5 = SENTÍ LA LIBERTAD) en la punta sur, de cara al sur, y otro en la punta norte
+        const bn = ctx.b('banners'), ai = o.ad === 'EFX15' ? 4 : 5;
+        for (const end of [-1, 1]) {
+          const z = o.z + end * (hd + 0.02), Fp = frameAt(o.x, z, end < 0 ? Math.PI : 0, y0);
+          box(me, null, o.x, y0 + 1.3, z - end * 0.04, 1.2, 2.3, 0.08, '#141014');
+          bannerQuad(bn, Fp, 0, 0.25, 0.02, 1.0, 2.0, end < 0 ? ai : (ai === 4 ? 5 : 4));
+          const hp = local(Fp, 0, 1.3, 0.6); ctx.halo(hp.x, hp.y, hp.z, col('#ff6a4a').clone().multiplyScalar(0.3), 2.2);
+        }
+        const lp = V3(o.x, y0 + 2.4, o.z); ctx.halo(lp.x, lp.y, lp.z, '#ffe2c8', 1.2);
+      } else if (o.model === 'bench') {
+        const alongZ = o.d > o.w, L = Math.max(o.w, o.d), fc = o.face || 1, bx = alongZ ? -fc : 0, bz = alongZ ? 0 : -fc;
+        for (let k = 0; k < 3; k++) { const off = (k - 1) * 0.13; box(so, null, o.x + (alongZ ? off : 0), y0 + 0.45, o.z + (alongZ ? 0 : off), alongZ ? 0.1 : L, 0.04, alongZ ? L : 0.1, '#8a5a3a'); }
+        for (let k = 0; k < 2; k++) box(so, null, o.x + bx * 0.24, y0 + 0.62 + k * 0.14, o.z + bz * 0.24, alongZ ? 0.04 : L, 0.1, alongZ ? L : 0.04, '#8a5a3a');
+        for (const s2 of [-1, 1]) box(me, null, o.x + (alongZ ? 0 : s2 * (L / 2 - 0.15)), y0 + 0.36, o.z + (alongZ ? s2 * (L / 2 - 0.15) : 0), alongZ ? 0.5 : 0.06, 0.7, alongZ ? 0.06 : 0.5, '#1a1418');
+      } else if (o.model === 'planter') {
+        const rnd = rng(hash('pl' + o.x + o.z));
+        box(so, null, o.x, y0 + 0.27, o.z, o.w, 0.55, o.d, '#8a7f7a'); box(so, null, o.x, y0 + 0.56, o.z, o.w + 0.08, 0.06, o.d + 0.08, '#a29890');
+        box(so, null, o.x, y0 + 0.55, o.z, o.w - 0.12, 0.04, o.d - 0.12, '#3a2a22');
+        const L = Math.max(o.w, o.d), alongZ = o.d > o.w;
+        for (let k = 0; k < 5; k++) {
+          const t2 = (k + 0.5) / 5 - 0.5, px = o.x + (alongZ ? (rnd() - 0.5) * 0.3 : t2 * L * 0.85), pz = o.z + (alongZ ? t2 * L * 0.85 : (rnd() - 0.5) * 0.3), r = 0.28 + rnd() * 0.16;
+          so.addGeo(G.sphere, place(null, px, y0 + 0.62 + r * 0.6, pz, r * 2, r * 1.6, r * 2), ['#2f6a3a', '#3a7a40', '#2a5a34'][k % 3]);
+          if (rnd() < 0.7) for (let f = 0; f < 3; f++) so.addGeo(G.sphere, place(null, px + (rnd() - 0.5) * r * 1.4, y0 + 0.7 + r * 1.1, pz + (rnd() - 0.5) * r * 1.4, 0.1, 0.1, 0.1), ['#ff3a4a', '#ffd04a', '#ff8ad0', '#ffffff'][(k + f) % 4]);
+        }
       } else if (o.model === 'bollard') {
         cyl(ch, null, o.x, y0 + (o.h || 0.9) / 2, o.z, o.r, o.h || 0.9, '#ffffff');
         gl.phase = -2; cyl(gl, null, o.x, y0 + (o.h || 0.9) - 0.12, o.z, o.r + 0.01, 0.06, '#ff2bd6'); gl.phase = -1;
@@ -732,6 +854,311 @@ window.VS_World = (() => {
     }
   }
 
+  // ================================================================ v2: tienda EuforiaX
+  // Fachada premium negro/rojo/cromo, marquesina con el wordmark en neón, vidriera iluminada con productos reales
+  // (atlas VS_Tex.storeAtlas), maniquí con arnés y la «máquina del placer» animada. Marco local: puerta/vidriera en +z.
+  function buildStore(lv) {
+    const S = lv.store; if (!S) return;
+    const F = frameAt(S.x, S.z, S.rot || 0), w = S.w, d = S.d, h = S.h, fz = d / 2;
+    const so = ctx.b('solid'), me = ctx.b('metal'), gl = ctx.b('glow'), ch = ctx.b('chrome'), st = ctx.b('store'), rf = ctx.b('roof');
+    const UV = (window.VS_Tex && VS_Tex.STORE_UV) || null;
+    const toLocal = (p) => { const inv = new T.Matrix4().copy(F).invert(); return V3(p.x, 0, p.z).applyMatrix4(inv); };
+    const wl = toLocal(S.window || { x: S.x, z: S.z + fz }), dl = toLocal(S.door || { x: S.x, z: S.z + fz });
+    const DEP = 5;                                       // fondo de la vidriera
+    const wx0 = Math.max(-w / 2 + 1.2, Math.min(wl.x, dl.x + 3) - 0.4), wx1 = Math.min(w / 2 - 1.2, wl.x + 6.2);   // vidriera
+    const y0 = 0.45, y1 = 4.1, iz = fz - DEP;
+    const dx = dl.x, dw = 2.3;
+    const BLACK = '#0b0709', RED = '#e0102a';
+    // cuerpo trasero + paredes del frente alrededor del hueco de la vidriera
+    box(so, F, 0, h / 2, (-fz + iz) / 2, w, h, iz + fz, '#120a0e');
+    const L0 = -w / 2, R0 = w / 2;
+    box(so, F, (L0 + wx0) / 2, h / 2, (iz + fz) / 2, wx0 - L0, h, DEP, BLACK);
+    box(so, F, (wx1 + R0) / 2, h / 2, (iz + fz) / 2, R0 - wx1, h, DEP, BLACK);
+    box(so, F, (wx0 + wx1) / 2, (y1 + h) / 2, (iz + fz) / 2, wx1 - wx0, h - y1, DEP, BLACK);
+    box(me, F, (wx0 + wx1) / 2, y0 / 2, fz - 0.3, wx1 - wx0, y0, 0.6, '#1a1014');
+    box(so, F, 0, h + 0.35, fz - 0.3, w + 0.2, 0.7, 0.7, '#08050a');
+    // revestimiento: zócalo y pilastras de cromo, filetes rojos de neón
+    box(ch, F, 0, 0.12, fz + 0.04, w, 0.24, 0.1, '#ffffff');
+    for (const x of [L0 + 0.15, wx0 - 0.12, wx1 + 0.12, R0 - 0.15]) box(ch, F, x, h / 2, fz + 0.06, 0.24, h, 0.14, '#ffffff');
+    box(ch, F, (wx0 + wx1) / 2, y1 + 0.08, fz + 0.06, wx1 - wx0 + 0.3, 0.16, 0.14, '#ffffff');
+    box(ch, F, (wx0 + wx1) / 2, y0 - 0.06, fz + 0.06, wx1 - wx0 + 0.3, 0.12, 0.14, '#ffffff');
+    gl.phase = -1;
+    box(gl, F, 0, h - 0.3, fz + 0.12, w - 0.6, 0.1, 0.08, RED);
+    box(gl, F, (wx0 + wx1) / 2, y1 + 0.24, fz + 0.14, wx1 - wx0, 0.07, 0.06, RED);
+    box(gl, F, (wx0 + wx1) / 2, y0 + 0.02, fz + 0.14, wx1 - wx0, 0.05, 0.06, '#ff2bd6');
+    // puerta de vidrio con interior cálido, marco cromado y toldo
+    box(gl, F, dx, 1.5, fz + 0.02, dw, 3.0, 0.04, '#d8a8a0');
+    box(so, F, dx, 1.5, fz + 0.05, 0.06, 3.0, 0.05, '#2a1418');
+    for (const s2 of [-1, 1]) box(ch, F, dx + s2 * (dw / 2 + 0.06), 1.55, fz + 0.06, 0.12, 3.1, 0.12, '#ffffff');
+    box(ch, F, dx, 3.08, fz + 0.06, dw + 0.24, 0.12, 0.12, '#ffffff');
+    for (const s2 of [-1, 1]) box(ch, F, dx + s2 * 0.18, 1.2, fz + 0.12, 0.04, 0.7, 0.04, '#ffffff');
+    // toldo negro con borde rojo sobre la puerta
+    const aw = dw + 1.6;
+    so.quad(local(F, dx + aw / 2, 3.35, fz + 0.05), local(F, dx - aw / 2, 3.35, fz + 0.05), local(F, dx - aw / 2, 3.0, fz + 1.4), local(F, dx + aw / 2, 3.0, fz + 1.4), BLACK);
+    so.quad(local(F, dx - aw / 2, 3.35, fz + 0.05), local(F, dx + aw / 2, 3.35, fz + 0.05), local(F, dx + aw / 2, 3.0, fz + 1.4), local(F, dx - aw / 2, 3.0, fz + 1.4), BLACK);
+    box(gl, F, dx, 2.92, fz + 1.4, aw, 0.16, 0.04, RED);
+    // marquesina: panel negro + wordmark de neón (atlas del cartel de techo) + fueguitos de verdad
+    const mw = Math.min(wx1 - wx0 + 1.5, 13), mh = mw / 4, my = y1 + 0.55 + mh / 2, mx = (wx0 + wx1) / 2;
+    box(so, F, mx, my, fz + 0.1, mw + 0.6, mh + 0.3, 0.16, '#050305');
+    rf.phase = -1;
+    rf.quad(local(F, mx - mw / 2, my - mh / 2, fz + 0.22), local(F, mx + mw / 2, my - mh / 2, fz + 0.22), local(F, mx + mw / 2, my + mh / 2, fz + 0.22), local(F, mx - mw / 2, my + mh / 2, fz + 0.22), '#ffffff');
+    for (let k = -3; k <= 3; k++) { const p = local(F, mx + k * mw / 7, my, fz + 1.0); ctx.halo(p.x, p.y, p.z, col('#ff2a1e').clone().multiplyScalar(0.45), mh * 1.2); }
+    // cartel de techo de la tienda: letras de neón paradas sobre la cornisa, con estructura
+    const rw = 13.5, rh = rw / 4, ry = h + 1.1 + rh / 2;
+    rf.quad(local(F, -rw / 2, ry - rh / 2, fz - 1.2), local(F, rw / 2, ry - rh / 2, fz - 1.2), local(F, rw / 2, ry + rh / 2, fz - 1.2), local(F, -rw / 2, ry + rh / 2, fz - 1.2), '#ffffff');
+    for (let k = -3; k <= 3; k++) { rod(me, F, [k * rw / 7, h + 0.7, fz - 1.3], [k * rw / 7, ry + rh / 2 - 0.3, fz - 1.3], 0.05, '#2a2228'); rod(me, F, [k * rw / 7, h + 0.7, fz - 2.4], [k * rw / 7, ry, fz - 1.35], 0.04, '#2a2228'); }
+    box(me, F, 0, h + 0.85, fz - 1.3, rw, 0.12, 0.12, '#2a2228');
+    for (const s2 of [-1, 1]) { const p = local(F, s2 * (rw / 2 + 0.6), h + 1.8, fz - 1.2); ctx.flame(p.x, p.y, p.z, 2.4, '#ff4a14'); box(me, null, p.x, h + 0.9, p.z, 0.6, 0.5, 0.6, '#1a1214'); ctx.halo(p.x, p.y, p.z, '#ff5a1e', 3.2); }
+    const rc = local(F, 0, ry, fz + 1); ctx.halo(rc.x, rc.y, rc.z, col('#ff2a1e').clone().multiplyScalar(0.35), rw * 0.7);
+    // antorchas a los lados de la puerta
+    for (const s2 of [-1, 1]) torch(F, dx + s2 * (dw / 2 + 0.7), 2.5, fz + 0.06);
+    // ---------- interior de la vidriera (materiales sin luz: se ve brillante desde la calle)
+    const iw = wx1 - wx0, cx = (wx0 + wx1) / 2;
+    // piso, techo y paredes claras (rosado cálido)
+    const e = 0.02, Y0 = y0 + e, Y1 = y1 - e, X0 = wx0 + e, X1 = wx1 - e, IZ = iz + e;
+    gl.hq(local(F, X0, Y0, fz - 0.05), local(F, X1, Y0, fz - 0.05), local(F, X1, Y0, IZ), local(F, X0, Y0, IZ), '#a8868c');
+    gl.quad(local(F, X0, Y1, IZ), local(F, X1, Y1, IZ), local(F, X1, Y1, fz - 0.05), local(F, X0, Y1, fz - 0.05), '#c8aaa8');
+    gl.quad(local(F, X0, Y0, fz), local(F, X0, Y0, IZ), local(F, X0, Y1, IZ), local(F, X0, Y1, fz), '#b08a90');
+    gl.quad(local(F, X1, Y0, IZ), local(F, X1, Y0, fz), local(F, X1, Y1, fz), local(F, X1, Y1, IZ), '#b08a90');
+    // pared del fondo con el arte de la tienda (atlas) y banda
+    if (UV) {
+      const u = UV.wall, b = UV.band;
+      st.quad(local(F, X0, Y0, iz + 0.04), local(F, X1, Y0, iz + 0.04), local(F, X1, y1 - 0.5, iz + 0.04), local(F, X0, y1 - 0.5, iz + 0.04), '#ffffff', [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]);
+      st.quad(local(F, X0, y1 - 0.5, iz + 0.04), local(F, X1, y1 - 0.5, iz + 0.04), local(F, X1, Y1, iz + 0.04), local(F, X0, Y1, iz + 0.04), '#ffffff', [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]);
+    }
+    // podio central rojo con anillo de luz
+    const mX = cx + iw * 0.06, mZ = fz - 2.2;
+    cyl(me, F, mX, y0 + 0.15, mZ, 0.85, 0.3, '#16080c', G.cyl);
+    gl.phase = 4.0; cyl(gl, F, mX, y0 + 0.31, mZ, 0.87, 0.04, RED, G.cyl); gl.phase = -1;
+    // estantes a la derecha con cajas de productos (foto real en el frente)
+    const shX0 = mX + 1.7, shX1 = wx1 - 0.25;
+    const prod = (x, y, z, bw, bh, bd, i, colr) => {
+      box(so, F, x, y + bh / 2, z, bw, bh, bd, colr || '#ffffff');
+      if (!UV) return; const u = UV.prod(i);
+      st.quad(local(F, x - bw / 2, y, z + bd / 2 + 0.005), local(F, x + bw / 2, y, z + bd / 2 + 0.005), local(F, x + bw / 2, y + bh, z + bd / 2 + 0.005), local(F, x - bw / 2, y + bh, z + bd / 2 + 0.005), '#ffffff', [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]);
+    };
+    if (shX1 - shX0 > 1.2) {
+      const sw2 = shX1 - shX0, scx = (shX0 + shX1) / 2;
+      [1.35, 2.25, 3.15].forEach((sy, row) => {
+        box(gl, F, scx, y0 + sy - 0.03, iz + 0.45, sw2, 0.05, 0.8, '#d8d0d4');
+        box(gl, F, scx, y0 + sy - 0.07, iz + 0.84, sw2, 0.03, 0.02, '#ff3a3a');
+        const n = 3;
+        for (let k = 0; k < n; k++) {
+          const i = (row * 3 + k) % 8, x = shX0 + sw2 * (k + 0.5) / n;
+          prod(x, y0 + sy, iz + 0.45, 0.62, 0.68, 0.22, i, k % 2 ? '#1a0a0e' : '#ffffff');
+        }
+      });
+      // mesa baja junto al vidrio con 3 cajas más
+      box(me, F, scx, y0 + 0.35, fz - 0.75, sw2 * 0.9, 0.7, 0.8, '#0e0709');
+      box(gl, F, scx, y0 + 0.71, fz - 0.75, sw2 * 0.9, 0.02, 0.8, '#d8c8c4');
+      [5, 6, 7].forEach((i, k) => prod(scx + (k - 1) * sw2 * 0.3, y0 + 0.72, fz - 0.75, 0.5, 0.55, 0.18, i, '#ffffff'));
+    }
+    // afiches de producto grandes en la pared lateral y en la pared del fondo a la izquierda
+    if (UV) {
+      const ph = (i, a, b, c, dd) => { const u = UV.prod(i); st.quad(a, b, c, dd, '#ffffff', [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]); };
+      ph(0, local(F, wx0 + 0.04, 1.4, fz - 2.2), local(F, wx0 + 0.04, 1.4, fz - 3.6), local(F, wx0 + 0.04, 2.8, fz - 3.6), local(F, wx0 + 0.04, 2.8, fz - 2.2));
+      ph(1, local(F, wx0 + 0.04, 1.4, fz - 0.5), local(F, wx0 + 0.04, 1.4, fz - 1.9), local(F, wx0 + 0.04, 2.8, fz - 1.9), local(F, wx0 + 0.04, 2.8, fz - 0.5));
+      ph(2, local(F, wx1 - 0.04, 1.4, fz - 2.0), local(F, wx1 - 0.04, 1.4, fz - 0.6), local(F, wx1 - 0.04, 2.8, fz - 0.6), local(F, wx1 - 0.04, 2.8, fz - 2.0));
+    }
+    // maniquí con arnés (a la izquierda del podio)
+    mannequin(F, wx0 + Math.min(1.6, (mX - wx0) * 0.45), y0, fz - 1.9);
+    // cartel «NUEVO · MÁQUINA DEL PLACER» colgado sobre la máquina y otro chico al pie del podio
+    if (UV) {
+      const u = UV.sign, sW = 2.6, sH = sW / 8, sy = y1 - 0.75;
+      st.quad(local(F, mX - sW / 2, sy, mZ + 0.2), local(F, mX + sW / 2, sy, mZ + 0.2), local(F, mX + sW / 2, sy + sH, mZ + 0.2), local(F, mX - sW / 2, sy + sH, mZ + 0.2), '#ffffff', [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]);
+      for (const s2 of [-1, 1]) rod(me, F, [mX + s2 * sW * 0.4, sy + sH, mZ + 0.2], [mX + s2 * sW * 0.4, y1, mZ + 0.2], 0.01, '#222');
+      const s2W = 1.5, s2H = s2W / 8;
+      st.quad(local(F, mX - s2W / 2, y0 + 0.06, mZ + 0.95), local(F, mX + s2W / 2, y0 + 0.06, mZ + 0.95), local(F, mX + s2W / 2, y0 + 0.06 + s2H, mZ + 0.8), local(F, mX - s2W / 2, y0 + 0.06 + s2H, mZ + 0.8), '#ffffff', [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]);
+    }
+    // spots: latas en el techo + conos de luz aditivos + charco de luz en el piso
+    const spots = [[mX, mZ], [mX, mZ - 1.2], [wx0 + 1.3, fz - 1.9], [shX0 + 0.6, iz + 1.1], [shX1 - 0.6, iz + 1.1], [cx, fz - 0.8]];
+    for (const [sx, sz] of spots) {
+      box(me, F, sx, y1 - 0.08, sz, 0.26, 0.16, 0.26, '#1a1418');
+      gl.phase = -1; box(gl, F, sx, y1 - 0.17, sz, 0.2, 0.02, 0.2, '#fff6e8');
+      const top = local(F, sx, y1 - 0.18, sz); spotCone(top.x, top.y, top.z, 0.15, 1.2, y1 - y0 - 0.2, '#ffe2d0', 0.12);
+    }
+    // vidrio: reflejos aditivos en diagonal, muy suaves
+    const ad = ctx.b('add'), D = (window.VS_Tex && VS_Tex.DECAL.streak) || [0, 0, 1, 1];
+    for (let k = 0; k < 3; k++) {
+      const x = wx0 + iw * (0.18 + k * 0.3), c = col('#ffd8e0').clone().multiplyScalar(0.12);
+      ad.quad(local(F, x - 0.4, y0, fz + 0.02), local(F, x + 0.5, y0, fz + 0.02), local(F, x + 1.6, y1, fz + 0.02), local(F, x + 0.7, y1, fz + 0.02), c, [[D[0], D[1]], [D[2], D[1]], [D[2], D[3]], [D[0], D[3]]]);
+    }
+    // la vidriera ilumina la vereda
+    const wp = local(F, cx, 0, fz + 1.8); addDecal(wp.x, wp.z, iw * 0.95, 3.6, S.rot || 0, '#ffd2d0', 0.2, 'pool', -1, 3);
+    const wp2 = local(F, cx, 0, fz + 0.3); addDecal(wp2.x, wp2.z, iw * 0.9, 6, (S.rot || 0) + Math.PI, '#ff6a5a', 0.14, 'streak', -1, 3);
+    const mp = local(F, mx, 0, fz + 0.2); addDecal(mp.x, mp.z, mw * 0.8, 8, (S.rot || 0) + Math.PI, '#ff2a1e', 0.22, 'streak', -1);
+    const L = new T.PointLight('#ffb0a8', 1, 18, 2); L.position.copy(local(F, cx, 3.2, fz + 2.2)); ctx.add(L); ctx.lights.push({ light: L, i: -1, base: 120 });
+    // máquina del placer (partes móviles aparte)
+    buildMachine(F, mX, y0 + 0.32, mZ);
+  }
+  // cono de luz de un spot (hacia abajo): cuatro planos con el calco 'beam' invertido
+  function spotCone(x, y, z, r0, r1, len, color, k) {
+    const D = (window.VS_Tex && VS_Tex.DECAL.beam) || [0, 0, 1, 1], b = ctx.b('add'), c = col(color).clone().multiplyScalar(k);
+    b.phase = -1;
+    for (const a of [0, Math.PI / 2]) {
+      const ex = Math.cos(a), ez = Math.sin(a);
+      const A = V3(x - ex * r1, y - len, z - ez * r1), B = V3(x + ex * r1, y - len, z + ez * r1), C = V3(x + ex * r0, y, z + ez * r0), Dd = V3(x - ex * r0, y, z - ez * r0);
+      const uv = [[D[0], D[3]], [D[2], D[3]], [D[2], D[1]], [D[0], D[1]]];
+      b.quad(A, B, C, Dd, c, uv); b.quad(B, A, Dd, C, c, [uv[1], uv[0], uv[3], uv[2]]);
+    }
+  }
+  // antorcha de pared: soporte metálico + copa + fueguito
+  function torch(F, x, y, z) {
+    const me = ctx.b('metal');
+    rod(me, F, [x, y - 0.5, z], [x, y - 0.05, z + 0.32], 0.035, '#1a1416');
+    const cp = local(F, x, y, z + 0.34);
+    me.addGeo(G.cone, place(null, cp.x, cp.y - 0.05, cp.z, 0.3, 0.26, 0.3, 0, Math.PI), '#2a1c18');
+    ctx.flame(cp.x, cp.y + 0.28, cp.z, 0.95, '#ff5a14');
+    ctx.halo(cp.x, cp.y + 0.25, cp.z, '#ff6a20', 1.8);
+    const fp = local(F, x, 0, z + 1.4); addDecal(fp.x, fp.z, 2.4, 2.4, 0, '#ff7a30', 0.22, 'pool', -1, 2);
+  }
+  // maniquí neutro (sin rasgos) con arnés de eco cuero y argollas cromadas
+  function mannequin(F, x, y, z) {
+    const so = ctx.b('solid'), me = ctx.b('metal'), ch = ctx.b('chrome'), C = '#e9e2e6', K = '#141014';
+    const M = new T.Matrix4().multiplyMatrices(F, frameAt(x, z, 0.35, y));
+    cyl(ch, M, 0, 0.03, 0, 0.32, 0.06, '#ffffff'); cyl(ch, M, 0, 0.5, 0, 0.025, 0.95, '#ffffff');
+    so.addGeo(G.sphere, place(M, 0, 1.0, 0, 0.36, 0.24, 0.24), C);                 // cadera
+    so.addGeo(G.cyl, place(M, 0, 1.25, 0, 0.3, 0.45, 0.2), C);                     // cintura
+    so.addGeo(G.sphere, place(M, 0, 1.5, 0, 0.44, 0.34, 0.25), C);                 // pecho
+    so.addGeo(G.cyl, place(M, 0, 1.72, 0, 0.1, 0.14, 0.1), C);                     // cuello
+    so.addGeo(G.sphere, place(M, 0, 1.88, 0, 0.2, 0.25, 0.21), C);                 // cabeza
+    for (const s2 of [-1, 1]) {
+      so.addGeo(G.sphere, place(M, s2 * 0.24, 1.6, 0, 0.14, 0.14, 0.14), C);
+      rod(so, M, [s2 * 0.26, 1.58, 0], [s2 * 0.34, 1.2, 0.02], 0.055, C, G.cyl);
+      rod(so, M, [s2 * 0.34, 1.2, 0.02], [s2 * 0.3, 0.92, 0.12], 0.045, C, G.cyl);
+      rod(so, M, [s2 * 0.1, 0.95, 0], [s2 * 0.12, 0.62, 0.02], 0.08, C, G.cyl);     // muslo (corta: maniquí de torso)
+    }
+    // arnés: tiras al hombro, anillo central, tira bajo el pecho y cinturón
+    const ring = (yy, rx, rz) => { const n = 14; for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2; rod(me, M, [Math.cos(a0) * rx, yy, Math.sin(a0) * rz], [Math.cos(a1) * rx, yy, Math.sin(a1) * rz], 0.016, K); } };
+    ring(1.36, 0.17, 0.115); ring(1.07, 0.19, 0.13); ring(1.74, 0.065, 0.065);
+    for (const s2 of [-1, 1]) {
+      rod(me, M, [s2 * 0.05, 1.73, 0.06], [s2 * 0.13, 1.66, 0.12], 0.016, K); rod(me, M, [s2 * 0.13, 1.66, 0.12], [0, 1.47, 0.135], 0.016, K);
+      rod(me, M, [s2 * 0.05, 1.73, -0.06], [s2 * 0.16, 1.62, -0.12], 0.016, K); rod(me, M, [s2 * 0.16, 1.62, -0.12], [s2 * 0.12, 1.36, -0.12], 0.016, K);
+    }
+    rod(me, M, [0, 1.47, 0.135], [0, 1.36, 0.118], 0.016, K); rod(me, M, [0, 1.36, 0.118], [0, 1.07, 0.13], 0.016, K);
+    ch.addGeo(G.torus, place(M, 0, 1.47, 0.14, 0.09, 0.09, 0.09), '#ffffff');
+    ch.addGeo(G.torus, place(M, 0, 1.07, 0.135, 0.07, 0.07, 0.07), '#ffffff');
+    // antifaz de raso rojo
+    so.addGeo(G.box, place(M, 0, 1.9, 0.1, 0.2, 0.05, 0.03), '#c0001c');
+  }
+  // máquina del placer: pedestal cromado + brazo + pistón que entra y sale con una punta rosa redondeada (varita estilizada)
+  function buildMachine(F, x, y, z) {
+    const ch = ctx.b('chrome'), me = ctx.b('metal'), gl = ctx.b('glow');
+    const M = new T.Matrix4().multiplyMatrices(F, frameAt(x, z, 0, y));
+    cyl(ch, M, 0, 0.06, 0, 0.42, 0.12, '#ffffff', G.cyl);
+    cyl(me, M, 0, 0.16, 0, 0.3, 0.1, '#1a1014', G.cyl);
+    cyl(ch, M, 0, 0.62, 0, 0.07, 0.9, '#ffffff', G.cyl);
+    ch.addGeo(G.sphere, place(M, 0, 1.1, 0, 0.18, 0.18, 0.18), '#ffffff');
+    // carcasa del motor inclinada 22° hacia +x local (de perfil para la calle)
+    const ang = 0.38, dir = V3(Math.cos(ang), Math.sin(ang), 0), start = V3(-0.25, 1.1, 0).addScaledVector(dir, -0.05), end = V3(-0.25, 1.1, 0).addScaledVector(dir, 0.0);
+    void start; void end;
+    rod(me, M, [-0.32 * dir.x, 1.1 - 0.32 * dir.y, 0], [0.38 * dir.x, 1.1 + 0.38 * dir.y, 0], 0.11, '#120a0e', G.cyl);
+    rod(ch, M, [0.38 * dir.x, 1.1 + 0.38 * dir.y, 0], [0.44 * dir.x, 1.1 + 0.44 * dir.y, 0], 0.125, '#ffffff', G.cyl);
+    gl.phase = 4.0; rod(gl, M, [0.0, 1.1, 0], [0.16 * dir.x, 1.1 + 0.16 * dir.y, 0], 0.115, '#ff2236', G.cyl); gl.phase = -1;
+    // partes móviles: vástago cromado + punta rosa (LatheGeometry: cuerpo + cabeza redondeada)
+    const prof = [[0.0, 0], [0.07, 0], [0.072, 0.2], [0.085, 0.25], [0.105, 0.3], [0.112, 0.35], [0.104, 0.4], [0.082, 0.44], [0.05, 0.465], [0.0, 0.475]].map(p => new T.Vector2(p[0], p[1]));
+    const tipG = ctx.track(new T.LatheGeometry(prof, 18));
+    const tipM = ctx.track(new T.MeshStandardMaterial({ color: '#ff7aa8', emissive: new T.Color('#ff2a6a'), emissiveIntensity: 0.6, roughness: 0.28, metalness: 0.05, envMap: ctx.M.chrome.envMap || null, envMapIntensity: 0.6 }));
+    const rodG = ctx.track(new T.CylinderGeometry(0.032, 0.032, 0.5, 10)); rodG.translate(0, 0.25, 0);
+    const base = new T.Group(); base.matrixAutoUpdate = false;
+    base.matrix.copy(M).multiply(new T.Matrix4().compose(V3(0.44 * dir.x, 1.1 + 0.44 * dir.y, 0), new T.Quaternion().setFromUnitVectors(UP, dir), V3(1, 1, 1)));
+    const piston = new T.Group(); base.add(piston);
+    const rodM = new T.Mesh(rodG, ctx.M.chrome); piston.add(rodM);
+    const tip = new T.Mesh(tipG, tipM); tip.position.y = 0.46; piston.add(tip);
+    let glow = null;
+    if (ctx.M.radial) { glow = new T.Sprite(ctx.track(new T.SpriteMaterial({ map: ctx.M.radial, color: '#ff4a8a', transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }))); glow.scale.set(0.9, 0.9, 1); glow.position.y = 0.78; piston.add(glow); }
+    root.add(base);
+    const hw = local(M, 0.6, 1.4, 0.3); ctx.halo(hw.x, hw.y, hw.z, '#ff3a6a', 1.6, 4.0);
+    ctx.machine = { piston, tipM, glow };
+  }
+  function stepMachine() {
+    const m = ctx.machine; if (!m) return;
+    const bpm = 108, ph = time * bpm / 60, f = ph - Math.floor(ph);
+    const e = 0.5 - 0.5 * Math.cos(f * Math.PI * 2);        // entra y sale, suave
+    m.piston.position.y = 0.02 + e * 0.3;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 4.4);
+    m.tipM.emissiveIntensity = 0.45 + pulse * 0.7;
+    if (m.glow) { m.glow.material.opacity = 0.45 + pulse * 0.55; m.glow.scale.setScalar(0.7 + pulse * 0.5); }
+  }
+
+  // ================================================================ v2: carteles EuforiaX, pantallas, banners, guirnaldas, charcos, logos
+  function buildRoofSigns(lv) {
+    const rf = ctx.b('roof'), me = ctx.b('metal');
+    for (const R of (lv.decor || {}).roofSigns || []) {
+      if (R.store) continue;                              // el de la tienda lo arma buildStore
+      const F = frameAt(R.x, R.z, R.rot || 0, R.y), w = R.w || 20, h = R.h || w / 4, y0 = 1.2;
+      rf.phase = -1;
+      rf.quad(local(F, -w / 2, y0, 0), local(F, w / 2, y0, 0), local(F, w / 2, y0 + h, 0), local(F, -w / 2, y0 + h, 0), '#ffffff');
+      // doble faz: la cara de atrás se lee derecho (no espejada)
+      rf.quad(local(F, w / 2, y0, -0.6), local(F, -w / 2, y0, -0.6), local(F, -w / 2, y0 + h, -0.6), local(F, w / 2, y0 + h, -0.6), '#ffffff');
+      // andamio
+      const n = 6;
+      for (let k = 0; k <= n; k++) { const x = -w / 2 + w * k / n; rod(me, F, [x, 0, -0.3], [x, y0 + h * 0.9, -0.3], 0.07, '#2a2026'); rod(me, F, [x, 0, -1.6], [x, y0 + h * 0.6, -0.35], 0.05, '#2a2026'); }
+      box(me, F, 0, y0 - 0.1, -0.3, w, 0.18, 0.18, '#2a2026'); box(me, F, 0, y0 + h * 0.55, -0.3, w, 0.12, 0.12, '#2a2026');
+      for (const s2 of [-1, 1]) { const p = local(F, s2 * (w / 2 + 1.2), y0 + 1.6, 0); box(me, null, p.x, R.y + 0.5, p.z, 1, 1, 1, '#1a1214'); ctx.flame(p.x, p.y, p.z, 3.6, '#ff4a14'); ctx.halo(p.x, p.y, p.z, '#ff5a1e', 5); }
+      for (const side of [1, -1]) { const c = local(F, 0, y0 + h / 2, side * 2.5); ctx.halo(c.x, c.y, c.z, col('#ff2a1e').clone().multiplyScalar(0.3), w * 0.75); }
+    }
+  }
+  function buildScreens(lv) {
+    const sc = ctx.b('screens'), me = ctx.b('metal'), gl = ctx.b('glow');
+    for (const S of (lv.decor || {}).screens || []) {
+      const F = frameAt(S.x, S.z, S.rot || 0, S.y), w = S.w || 8, h = S.h || 4.5, row = (S.row != null ? S.row : ((S.x * 3 + S.z) > 0 ? 0 : 1)) % 2;
+      const v0 = row ? 0 : 0.5, v1 = row ? 0.5 : 1;
+      box(me, F, 0, 0, 0.12, w + 0.5, h + 0.5, 0.24, '#0a0608');
+      sc.quad(local(F, -w / 2, -h / 2, 0.26), local(F, w / 2, -h / 2, 0.26), local(F, w / 2, h / 2, 0.26), local(F, -w / 2, h / 2, 0.26), '#ffffff', [[0, v0], [1, v0], [1, v1], [0, v1]]);
+      gl.phase = -1; box(gl, F, 0, -h / 2 - 0.3, 0.28, w + 0.5, 0.06, 0.04, '#e0102a');
+      const c = local(F, 0, 0, 2.2); ctx.halo(c.x, c.y, c.z, col('#ff3a2a').clone().multiplyScalar(0.25), Math.max(w, h) * 0.9);
+      const gp = local(F, 0, 0, 1.5); addDecal(gp.x, gp.z, w, 7, (S.rot || 0) + Math.PI, '#ff4a3a', 0.12, 'streak', -1, 3);
+    }
+  }
+  function bannerQuad(b, F, x, y, z, w, h, i) {
+    const u = (window.VS_Tex && VS_Tex.BANNER_UV) ? VS_Tex.BANNER_UV(i) : [0, 0, 1, 1];
+    b.quad(local(F, x - w / 2, y, z), local(F, x + w / 2, y, z), local(F, x + w / 2, y + h, z), local(F, x - w / 2, y + h, z), '#ffffff', [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]);
+  }
+  function buildBanners(lv) {
+    const bn = ctx.b('banners'), me = ctx.b('metal');
+    ((lv.decor || {}).banners || []).forEach((B, k) => {
+      const F = frameAt(B.x, B.z, B.rot || 0, 0), w = B.w || 1.9, h = B.h || 7.4, y = B.y || 8;
+      bannerQuad(bn, F, 0, y - h / 2, 0.12, w, h, [0, 3, 1, 0, 3, 2][k % 6]);
+      box(me, F, 0, y + h / 2 + 0.05, 0.14, w + 0.3, 0.08, 0.08, '#1a1418'); box(me, F, 0, y - h / 2 - 0.05, 0.14, w + 0.3, 0.08, 0.08, '#1a1418');
+    });
+  }
+  function buildStrings(lv) {
+    const so = ctx.b('solid'), gl = ctx.b('glow'), COLS = ['#ffd9a0', '#ffb070', '#ffe8c8', '#ff3a2a', '#ffd9a0', '#ff8ad0'];
+    ((lv.decor || {}).strings || []).forEach((S, si) => {
+      const ya = S.y || 6.5, n = 16, sag = 0.9, pts = [];
+      for (let k = 0; k <= n; k++) { const t = k / n; pts.push([lerp(S.x1, S.x2, t), ya - sag * Math.sin(Math.PI * t), lerp(S.z1, S.z2, t)]); }
+      for (let k = 0; k < n; k++) rod(so, null, pts[k], pts[k + 1], 0.012, '#1a1418');
+      const L = Math.hypot(S.x2 - S.x1, S.z2 - S.z1), nb = Math.round(L / 1.05);
+      for (let k = 1; k < nb; k++) {
+        const t = k / nb, x = lerp(S.x1, S.x2, t), z = lerp(S.z1, S.z2, t), y = ya - sag * Math.sin(Math.PI * t) - 0.12, c = COLS[(k + si) % COLS.length];
+        gl.phase = -1; gl.addGeo(G.box, place(null, x, y, z, 0.08, 0.11, 0.08, Math.PI / 4), c);
+        ctx.halo(x, y, z, col(c).clone().multiplyScalar(0.8), 0.55);
+      }
+      for (const [x, z] of [[S.x1, S.z1], [S.x2, S.z2]]) box(so, null, x, ya, z, 0.12, 0.12, 0.12, '#2a2228');
+    });
+  }
+  function buildPuddles(lv) {
+    const pb = ctx.b('puddle'), ad = ctx.b('add');
+    void ad;
+    for (const P of (lv.decor || {}).puddles || []) {
+      const rnd = rng(hash('pd' + P.x + P.z)), n = 14, y = gh(lv, P.x, P.z) + 0.012, sx = P.r * (1 + rnd() * 0.5), sz = P.r * (0.6 + rnd() * 0.3), rot = rnd() * Math.PI;
+      const c = V3(P.x, y, P.z), ring = [];
+      for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, wob = 0.9 + 0.1 * Math.sin(a * 2 + P.x); const lx = Math.cos(a) * sx * wob, lz = Math.sin(a) * sz * wob; ring.push(V3(P.x + lx * Math.cos(rot) - lz * Math.sin(rot), y, P.z + lx * Math.sin(rot) + lz * Math.cos(rot))); }
+      for (let k = 0; k < n; k++) { const a = ring[k], b = ring[(k + 1) % n]; pb.tri(c, b, a, '#ffffff'); }
+      addDecal(P.x, P.z, sx * 1.4, sz * 3, 0, '#ff8a6a', 0.08, 'streak', -1, 2);
+    }
+  }
+  function buildLogos(lv) {
+    const lb = ctx.b('logo');
+    for (const L of (lv.decor || {}).logos || []) {
+      const w = L.w || 8, d = w / 4, cr = Math.cos(L.rot || 0), sr = Math.sin(L.rot || 0);
+      const P = (lx, lz) => { const X = L.x + lx * cr + lz * sr, Z = L.z - lx * sr + lz * cr; return V3(X, gh(lv, X, Z) + 0.02, Z); };
+      // se lee mirando hacia +z local (en el sentido de la marcha)
+      lb.hq(P(w / 2, -d / 2), P(-w / 2, -d / 2), P(-w / 2, d / 2), P(w / 2, d / 2), '#ffffff', [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    }
+  }
+
   // ---------------------------------------------------------------- letras E F X 3D
   const LETTER_PATHS = {
     E: [[0, 0], [1.1, 0], [1.1, 0.34], [0.36, 0.34], [0.36, 0.63], [0.95, 0.63], [0.95, 0.97], [0.36, 0.97], [0.36, 1.26], [1.1, 1.26], [1.1, 1.6], [0, 1.6]],
@@ -756,18 +1183,18 @@ window.VS_World = (() => {
       const grp = new T.Group(); grp.position.set(p.x, gh(lv, p.x, p.z) + (p.y || 1.25) + 0.15, p.z); grp.add(mesh);
       let glow = null, ring = null, beam = null;
       if (M.radial) {
-        const gm = ctx.track(new T.SpriteMaterial({ map: M.radial, color: '#ff2bd6', transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+        const gm = ctx.track(new T.SpriteMaterial({ map: M.radial, color: '#ff3a1e', transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
         glow = new T.Sprite(gm); glow.scale.set(4.2, 4.2, 1); glow.renderOrder = 8; grp.add(glow);
-        const rm = ctx.track(new T.MeshBasicMaterial({ map: M.add.map, color: '#ff2bd6', transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+        const rm = ctx.track(new T.MeshBasicMaterial({ map: M.add.map, color: '#ff3a1e', transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
         const rg = ctx.track(new T.PlaneGeometry(3.2, 3.2)); const D = (window.VS_Tex && VS_Tex.DECAL.ring) || [0, 0, 1, 1];
         const uv = rg.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, lerp(D[0], D[2], uv.getX(k)), lerp(D[1], D[3], uv.getY(k)));
         ring = new T.Mesh(rg, rm); ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, gh(lv, p.x, p.z) + 0.04, p.z); ring.renderOrder = 6; root.add(ring);
-        // columna de luz para encontrar la letra activa desde lejos
-        const bmat = ctx.track(new T.MeshBasicMaterial({ map: M.add.map, color: '#ff2bd6', transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: T.DoubleSide }));
+        // columna de luz para encontrar la letra activa desde lejos (v2: más alta y ancha, rojo fuego)
+        const bmat = ctx.track(new T.MeshBasicMaterial({ map: M.add.map, color: '#ff3a1e', transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: T.DoubleSide }));
         const bgeo = new T.BufferGeometry(), B = (window.VS_Tex && VS_Tex.DECAL.beam) || [0, 0, 1, 1], pos = [], uvs = [], idx = [];
-        for (const a of [0, Math.PI / 3, 2 * Math.PI / 3]) {
-          const dx = Math.cos(a) * 0.9, dz = Math.sin(a) * 0.9, o = pos.length / 3;
-          pos.push(-dx, 0, -dz, dx, 0, dz, dx, 34, dz, -dx, 34, -dz); uvs.push(B[0], B[1], B[2], B[1], B[2], B[3], B[0], B[3]); idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+        for (const [a, r, hh] of [[0, 1.7, 120], [Math.PI / 3, 1.7, 120], [2 * Math.PI / 3, 1.7, 120], [Math.PI / 6, 0.55, 90], [Math.PI * 2 / 3 + Math.PI / 6, 0.55, 90]]) {
+          const dx = Math.cos(a) * r, dz = Math.sin(a) * r, o = pos.length / 3;
+          pos.push(-dx, 0, -dz, dx, 0, dz, dx, hh, dz, -dx, hh, -dz); uvs.push(B[0], B[1], B[2], B[1], B[2], B[3], B[0], B[3]); idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
         }
         bgeo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bgeo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); bgeo.setIndex(idx); ctx.track(bgeo);
         beam = new T.Mesh(bgeo, bmat); beam.position.set(p.x, gh(lv, p.x, p.z), p.z); beam.renderOrder = 6; beam.frustumCulled = false; root.add(beam);
@@ -800,9 +1227,34 @@ window.VS_World = (() => {
       L.face.opacity = active ? 1 : 0.22; L.chrome.opacity = active ? 1 : 0.18;
       L.face.color.setScalar(active ? 1.0 + b * 0.55 : 0.7); L.face.depthWrite = active; L.chrome.depthWrite = active;
       if (L.glow) { L.glow.visible = active; L.glow.material.opacity = 0.55 + b * 0.45; L.glow.scale.setScalar(3.6 + b * 1.2); }
-      if (L.ring) { L.ring.visible = active; L.ring.material.opacity = 1; L.ring.scale.setScalar(1 + ((time * 0.8) % 1) * 0.6); L.ring.material.color.setRGB(1, 0.17, 0.84).multiplyScalar(1.2 - ((time * 0.8) % 1)); }
-      if (L.beam) { L.beam.visible = active; L.beam.material.color.setRGB(1, 0.17, 0.84).multiplyScalar(0.55 + b * 0.35); L.beam.rotation.y += dt * 0.3; }
+      if (L.ring) { L.ring.visible = active; L.ring.material.opacity = 1; L.ring.scale.setScalar(1 + ((time * 0.8) % 1) * 0.6); L.ring.material.color.setRGB(1, 0.25, 0.1).multiplyScalar(1.3 - ((time * 0.8) % 1)); }
+      if (L.beam) { L.beam.visible = active; L.beam.material.color.setRGB(1, 0.24, 0.1).multiplyScalar(0.55 + b * 0.3); L.beam.rotation.y += dt * 0.3; }
     }
+  }
+
+  // ---------------------------------------------------------------- flecha guía sobre el jugador (v2)
+  function buildArrow() {
+    const sh = new T.Shape();
+    [[0, 0.62], [0.5, 0.06], [0.2, 0.06], [0.2, -0.5], [-0.2, -0.5], [-0.2, 0.06], [-0.5, 0.06]].forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1]));
+    sh.closePath();
+    const g = ctx.track(new T.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1 }));
+    g.translate(0, 0, -0.06); g.rotateX(Math.PI / 2);             // punta hacia +z, acostada
+    const m = ctx.track(new T.MeshBasicMaterial({ color: new T.Color(0.85, 0.07, 0.03), toneMapped: false, transparent: true, opacity: 0.95, fog: false }));
+    const mesh = new T.Mesh(g, m); mesh.renderOrder = 20; mesh.visible = false;
+    const edge = new T.Mesh(g, ctx.track(new T.MeshBasicMaterial({ color: new T.Color(1.0, 0.55, 0.15), toneMapped: false, transparent: true, opacity: 0.5, depthWrite: false, fog: false })));
+    edge.scale.set(1.22, 0.4, 1.22); edge.position.y = -0.03; edge.renderOrder = 19; mesh.add(edge);
+    root.add(mesh); ctx.arrow = mesh;
+  }
+  function stepArrow(s) {
+    const A = ctx.arrow; if (!A) return;
+    const t = s && s.mission && s.mission.target;
+    const show = !!(t && !s.done && !(s.dance && s.dance.kind === 'door') && t.dist > 2.2);
+    A.visible = show; if (!show) return;
+    // flota a media altura delante del personaje, del lado de la letra: la cámara (detrás y arriba) la ve entera
+    const k = clamp((t.dist - 2.2) / 3, 0.35, 1), r = 2.3 + 0.15 * Math.sin(time * 5);
+    A.position.set(s.x + Math.sin(t.angle) * r, (s.y || 0) + 0.4 + Math.sin(time * 3.2) * 0.06, s.z + Math.cos(t.angle) * r);
+    A.rotation.set(0, t.angle, 0);
+    A.scale.setScalar(k * 0.62);
   }
 
   // ---------------------------------------------------------------- haces de reflectores (InstancedMesh, 1 llamada)
@@ -846,7 +1298,11 @@ window.VS_World = (() => {
     if (th.fog) { scene.fog.color.set(th.fog); scene.background.set(th.fog); }
     if (th.fogDensity) scene.fog.density = th.fogDensity;
     if (th.sky) { sky.material.uniforms.horizon.value.set(th.sky[0]); sky.material.uniforms.zenith.value.set(th.sky[1]); }
-    const steps = [buildGround, buildBlocks, buildClubs, buildLamps, buildTrees, buildProps, buildBillboards, buildPride, buildLetters];
+    if (th.skyMid) sky.material.uniforms.mid.value.set(th.skyMid);
+    if (th.fog) sky.material.uniforms.fogC.value.set(th.fog);
+    if (th.sun) moon.color.set(th.sun);
+    const steps = [buildGround, buildBlocks, buildClubs, buildStore, buildLamps, buildTrees, buildProps, buildBillboards, buildPride, buildLetters,
+      buildRoofSigns, buildScreens, buildBanners, buildStrings, buildPuddles, buildLogos, buildArrow];
     for (const f of steps) { try { f(lv); } catch (e) { console.error('[VS_World] ' + f.name, e); } }
     try { buildBeams(); buildBlob(); flush(); buildCrowd(lv); } catch (e) { console.error('[VS_World] flush', e); }
     computeOrbit(lv);
@@ -879,9 +1335,12 @@ window.VS_World = (() => {
     time += dt; uTime.value = time;
     stepBeat();
     if (!ctx) return;
-    for (const L of ctx.lights) L.light.intensity = L.base * ctx.lightK * (0.45 + 0.75 * uBeat.value.getComponent(Math.min(3, L.i)));
+    for (const L of ctx.lights) L.light.intensity = L.base * ctx.lightK * (L.i < 0 ? 1 : 0.45 + 0.75 * uBeat.value.getComponent(Math.min(3, L.i)));
     stepLetters(dt, s);
     stepBeams();
+    stepMachine();
+    stepArrow(s);
+    if (ctx.led) { ctx.ledT = (ctx.ledT || 0) + dt; if (ctx.ledT > 0.1) { ctx.ledT = 0; try { ctx.led.update(time); } catch (e) { ctx.led = null; } } }
     cheerLv = Math.max(0, cheerLv - dt * 0.25);
     if (ctx.crowd) {
       const fx = s ? s.x : camera.position.x, fz = s ? s.z : camera.position.z;

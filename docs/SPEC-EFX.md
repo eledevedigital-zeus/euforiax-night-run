@@ -180,3 +180,8 @@ lado oeste, entre el spawn y la transversal (visible apenas arranca el juego).
   USB (248942806).
 - Usabilidad: HUD con «Próxima: F · 34 m» + mini brújula (de `state.mission.target`), botones táctiles grandes, tutorial
   de 3 pasos en los primeros segundos (moverse / seguí la flecha / bailá), pausa con mute y volumen.
+
+## v2.1 — ajustes de la dueña (mandan sobre lo anterior)
+- **Menos fucsia.** Estética EuforiaX real: **negro, rojo profundo (#e0102a / #b0001c), fueguitos/llamas, cromo**; fucsia/rosa solo como acento.
+- **Baile de puerta con varias cámaras**: 3–4 planos que cortan/funden siguiendo la coreografía (general con el neón, contrapicado, primer plano lateral, frontal para la pose final).
+- **Los consejos se dan al agarrar cada letra** (E = cuidado/limpieza, F = lubricantes/materiales, X = consentimiento/placer seguro); la vidriera de la tienda queda como consejo extra.

@@ -3,7 +3,8 @@
    API: init() · menu() · play(level) · pause(on) · update(simState, dt, cameraHeading) · event(ev)
         setMuted(b) · toggle() · muted · setVolume(bus, v) · ui(name) · beat(clubId) -> 0..1
    Buses: music, sfx, amb, crowd -> saturación suave -> EQ (recorte 2,5–5 kHz) -> compresor -> limitador -> salida.
-   Cada boliche (level.clubs) tiene su propia "instancia" de música que sólo existe mientras se oye (< 30 m):
+   Lejos de los boliches NO hay música: sólo ambiente de ciudad suave (viento, murmullo, autos lejanos). Cada boliche (level.clubs)
+   tiene su propia "instancia" de música que sólo existe mientras se oye (< 30 m):
    voces persistentes (bajo, pads, teclas) + programación con lookahead => poca CPU en celular. */
 (function () {
   'use strict';
@@ -11,8 +12,9 @@
   var AC = window.AudioContext || window.webkitAudioContext;
   var LS_KEY = 'efx_night_muted', LS_VOL = 'efx_night_vol';
   var BPM = 126, BEAT = 60 / BPM, STEP = BEAT / 4, BAR = BEAT * 4;
+  var AMB_BED = 0.17, AMB_WIND = 0.1, AMB_MUR = 0.014;
   var MAX_SFX = 26, MAX_PRIO = 40;
-  var HEAR = 30;                                        // metros: más allá no se oye el boliche
+  var HEAR = 30, LOUNGE = 8, DOOR_DANCE = 5;                                        // metros: más allá no se oye el boliche
 
   var DEFAULT_VOL = { master: 0.85, music: 0.8, sfx: 0.48, amb: 0.4, crowd: 0.45 };
   var vol = { master: DEFAULT_VOL.master, music: DEFAULT_VOL.music, sfx: DEFAULT_VOL.sfx, amb: DEFAULT_VOL.amb, crowd: DEFAULT_VOL.crowd };
@@ -22,7 +24,7 @@
   var ctx = null, A = {}, built = false, failed = false, gestured = false;
   var muted = false, paused = false, mode = null, want = null;
   var T0 = 0, nextN = 0, timer = 0, sfxVoices = 0;
-  var clubsList = [], CS = {}, ALL = [], streetI = null, menuI = null;
+  var clubsList = [], CS = {}, ALL = [], menuI = null, storeWin = null, storeS = null, doorT = 0, doorClub = null;
   var uAcc = 0, DBG = {}, lastSim = null, stepTimer = 0, stepSide = 1, carTimer = 6, danceCount = 0, lastMaxAud = 0;
   try { muted = localStorage.getItem(LS_KEY) === '1'; } catch (e) { /* nada */ }
 
@@ -99,11 +101,17 @@
       A.out = lim; A.softCurve = curve(1.6); A.kickCurve = curve(2.2);
       // ambiente nocturno: ruido marrón filtrado, siempre listo (apagado en menú)
       var bed = ctx.createBufferSource(); bed.buffer = A.brown; bed.loop = true;
-      var bedLP = F('lowpass', 420, 0.5); A.bedG = G(0);
-      bed.connect(bedLP); bedLP.connect(A.bedG); A.bedG.connect(A.amb); bed.start();
+      var bedLP = F('lowpass', 380, 0.5); A.bedG = G(0);
+      var bedHP = F('highpass', 60, 0.6); bed.connect(bedHP); bedHP.connect(bedLP); bedLP.connect(A.bedG); A.bedG.connect(A.amb); bed.start();
       var bedLfo = ctx.createOscillator(), bedLfoG = G(0.03); bedLfo.frequency.value = 0.07;
       bedLfo.connect(bedLfoG); bedLfoG.connect(A.bedG.gain); bedLfo.start();
-      // murmullo de la cola (cerca de un boliche)
+      // viento suave de ciudad: ruido marrón en banda angosta, respira muy lento (nunca agudo)
+      var wnd = ctx.createBufferSource(); wnd.buffer = A.brown; wnd.loop = true;
+      var wBP = F('bandpass', 260, 0.45), wLP = F('lowpass', 700, 0.5); A.windG = G(0);
+      wnd.connect(wBP); wBP.connect(wLP); wLP.connect(A.windG); A.windG.connect(A.amb); wnd.start(0, 1.3);
+      var wLfo = ctx.createOscillator(), wLfoG = G(110); wLfo.frequency.value = 0.045; wLfo.connect(wLfoG); wLfoG.connect(wBP.frequency); wLfo.start();
+      var wLfo2 = ctx.createOscillator(), wLfoG2 = G(0.02); wLfo2.frequency.value = 0.09; wLfo2.connect(wLfoG2); wLfoG2.connect(A.windG.gain); wLfo2.start();
+      // murmullo lejano / de la cola (cerca de un boliche)
       var mur = ctx.createBufferSource(); mur.buffer = A.noise; mur.loop = true;
       var mBP = F('bandpass', 620, 0.6), mLP = F('lowpass', 1400, 0.5); A.murG = G(0);
       mur.connect(mBP); mBP.connect(mLP); mLP.connect(A.murG); A.murG.connect(A.crowd); mur.start(0, 0.7);
@@ -139,7 +147,7 @@
     disco: [['Am7', 'Fm7', 'C7', 'G7'], ['Dm7', 'G7', 'C7', 'E7']],
     deep: [['Am7', 'Fm7', 'Dm7', 'Em7'], ['Fm7', 'C7', 'Dm7', 'E7']],
     menu: [['Fm7', 'C7', 'Dm7', 'Am7'], ['Am7', 'Fm7', 'G7', 'Em7']],
-    street: [['Am7', 'Am7', 'Fm7', 'G7'], ['Am7', 'Am7', 'Fm7', 'G7']]
+    lounge: [['Fm7', 'C7', 'Dm7', 'Am7'], ['Am7', 'Fm7', 'G7', 'Em7']]
   };
   function section(bar) {                               // ciclo de 16 compases: intro -> filtros abren -> aire -> break de 1 compás
     var b = bar % 16;
@@ -213,17 +221,20 @@
     hats: function (s, sec, n) { if (s % 4 === 2) return { o: 1 }; if ((s & 1) && hv(n) > 0.4) return { c: 0.6 }; return null; },
     claps: function (s) { return s === 12 ? 1 : 0; }
   };
-  STY.street = {                                        // groove de calle: sólo pulso grave y bajo, muy filtrado
-    trim: 0.12, duck: 0.6, swing: 0, riser: 0, noBreak: true, noLayers: true,
-    kick: { f0: 110, f1: 50, pd: 0.07, dec: 0.2, g: 0.300, click: 0 },
-    bass: { type: 'sawtooth', cut: [260, 130], env: 0.14, g: 0.140, sub: 0.280, rel: 0.05, gl: 0.012, sat: 1.2, oct: -12 },
-    bassPat: STY.deep.bassPat,
+  STY.lounge = {                                        // pad + teclas muy suaves para la vidriera de la tienda (sin bombo ni bajo)
+    trim: 0.5, duck: 1, swing: 0, riser: 0, noBreak: true, noKick: true,
+    kick: { f0: 100, f1: 50, pd: 0.07, dec: 0.2, g: 0, click: 0 },
+    bass: STY.deep.bass,
+    pad: { type: 'sawtooth', cut: 560, g: 0.06, att: 1.0, det: 9, oct: 0 },
+    keys: { type: 'triangle', cut: [1300, 650], g: 0.1, dec: 0.5, rel: 0.5, oct: 0, delay: 0.4 },
+    hat: { o: 0, c: 0 }, clap: 0,
+    bassPat: function () { return []; }, keysPat: STY.deep.keysPat,
     hats: function () { return null; }, claps: function () { return 0; }
   };
 
   /* ============================== instancia de boliche (persistente) ============================== */
   function startInst(style, id) {
-    var S = STY[style] || STY.house, c = { S: S, style: STY[style] ? style : 'house', id: id, dead: false, lite: false, layers: !S.noLayers };
+    var S = STY[style] || STY.house, c = { S: S, style: STY[style] ? style : 'house', id: id, dead: false, lite: false, layers: true };
     c.mix = G(0); c.lp = F('lowpass', 500, 0.6); c.pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     c.mix.connect(c.lp);
     if (c.pan) { c.lp.connect(c.pan); c.pan.connect(A.music); } else c.lp.connect(A.music);
@@ -356,7 +367,7 @@
     if (s === 0 && c.pOsc && !DBG.pad) chordPad(c, ch, t, bar, sec);
     // bombo
     var kickOn = !sec.brk && (s & 3) === 0 && !(sec.fill && s === 12);
-    if (kickOn && !DBG.kick) kickHit(c, t, s === 0 && bar % 16 === 0 && bar ? 1.12 : 1);
+    if (kickOn && !S.noKick && !DBG.kick) kickHit(c, t, s === 0 && bar % 16 === 0 && bar ? 1.12 : 1);
     // bajo
     if (!sec.brk && !DBG.bass) {
       var pat = S.bassPat(sec);
@@ -396,6 +407,7 @@
     if (!built || !ctx || ctx.state !== 'running') return;
     var t = now();
     if (T0 + nextN * STEP < t - 0.25) nextN = Math.ceil((t - T0) / STEP) + 1;   // nos atrasamos (pestaña dormida): saltar
+    if (!ALL.length) { nextN = Math.max(nextN, Math.ceil((t - T0) / STEP)); return; }   // sin boliches a la vista: no programar voces
     scheduleUntil(t + 0.2);
   }
   function stepPhase() {                                // posición en pasos (float) del reloj musical
@@ -410,14 +422,13 @@
     var t = now(), k;
     if (m === 'menu') {
       for (k in CS) if (CS[k].inst) { killInst(CS[k].inst); CS[k].inst = null; }
-      if (streetI) { killInst(streetI); streetI = null; }
-      A.bedG.gain.setTargetAtTime(0, t, 0.3); A.murG.gain.setTargetAtTime(0, t, 0.3);
+      if (storeS && storeS.inst) { killInst(storeS.inst); storeS.inst = null; }
+      A.bedG.gain.setTargetAtTime(0, t, 0.3); A.murG.gain.setTargetAtTime(0, t, 0.3); A.windG.gain.setTargetAtTime(0, t, 0.3);
       if (!menuI || menuI.dead) { menuI = startInst('menu', 'menu'); setInst(menuI, 0, 6500, 0, 0.22, false, true); }
       menuI.mix.gain.setTargetAtTime(STY.menu.trim, t, 0.4);
     } else if (m === 'play') {
       if (menuI) { killInst(menuI); menuI = null; }
-      if (!streetI || streetI.dead) { streetI = startInst('street', 'street'); setInst(streetI, 0, 240, 0, 0.1, true, true); }
-      A.bedG.gain.setTargetAtTime(0.1, t, 0.8);
+      setAmbience(0, true);
     }
   }
 
@@ -426,6 +437,7 @@
     if (!sim || !isFinite(sim.x) || !isFinite(sim.z)) return;
     lastSim = sim; dt = dt || 0;
     uAcc += dt;
+    if (doorT > 0) doorT -= dt;                          // baile de puerta: 5 s de "el boliche sube"
     if (dt > 0 && uAcc < 0.05) { if (built && mode === 'play') ambient(sim, dt); return; }   // parámetros de audio a ~20 Hz
     var dtA = uAcc || dt; uAcc = 0;
     var i, c, maxAud = 0;
@@ -435,7 +447,7 @@
       var st = CS[c.id] || (CS[c.id] = { id: c.id, aud: 0, focus: 0, inst: null, quiet: 0, fresh: true });
       var door = c.door || c, dx = door.x - sim.x, dz = door.z - sim.z, d = Math.sqrt(dx * dx + dz * dz);
       var aud = Math.pow(1 - clamp((d - 2.5) / (HEAR - 2.5), 0, 1), 2);
-      var dn = sim.dance && sim.dance.kind === 'door' && sim.dance.clubId === c.id ? 1 : 0;
+      var dn = (sim.dance && sim.dance.kind === 'door' && sim.dance.clubId === c.id) || (doorT > 0 && doorClub === c.id) ? 1 : 0;
       st.focus += (dn - st.focus) * (dtA > 0 ? 1 - Math.exp(-dtA * 3) : 1);
       st.aud = aud; st.d = d; maxAud = Math.max(maxAud, aud * (1 - 0.3 * st.focus));
       if (!built || mode !== 'play') continue;
@@ -449,13 +461,34 @@
         if (aud < 0.006) { st.quiet += dtA; if (st.quiet > 2) { killInst(st.inst); st.inst = null; } } else st.quiet = 0;
       }
     }
+    // lounge de la tienda (opcional): sólo a < 8 m de la vidriera
+    var sAud = 0;
+    if (storeWin) {
+      var sdx = storeWin.x - sim.x, sdz = storeWin.z - sim.z, sd = Math.sqrt(sdx * sdx + sdz * sdz);
+      sAud = sd < LOUNGE ? Math.pow(1 - clamp((sd - 1) / (LOUNGE - 1), 0, 1), 2) : 0;
+      if (!storeS) storeS = { inst: null, quiet: 0, fresh: true };
+      storeS.aud = sAud;
+      if (built && mode === 'play') {
+        if (!storeS.inst && sAud > 0.02) { storeS.inst = startInst('lounge', 'store'); storeS.fresh = true; storeS.quiet = 0; }
+        if (storeS.inst) {
+          setInst(storeS.inst, sAud * STY.lounge.trim, 700 + 1900 * Math.sqrt(sAud), 0, 0.2 + 0.3 * (1 - sAud), false, storeS.fresh);
+          storeS.fresh = false;
+          if (sAud < 0.01) { storeS.quiet += dtA; if (storeS.quiet > 2) { killInst(storeS.inst); storeS.inst = null; } } else storeS.quiet = 0;
+        }
+      }
+    }
     lastMaxAud = maxAud;
     if (!built || mode !== 'play') return;
-    var t = now();
-    if (streetI && !streetI.dead) setInst(streetI, clamp(1 - 0.85 * maxAud, 0.08, 1) * STY.street.trim, 240 + 120 * (1 - maxAud), 0, 0.12, true, false);
-    A.bedG.gain.setTargetAtTime(0.1 * (1 - 0.5 * maxAud), t, 0.5);
-    A.murG.gain.setTargetAtTime(0.05 * Math.pow(maxAud, 1.5), t, 0.5);
+    setAmbience(Math.max(maxAud, 0.5 * sAud), false);
     ambient(sim, dt);
+  }
+  /* ambiente de ciudad: siempre presente y bajo (~ -30 dBFS); cede un poco cuando suena un boliche */
+  function setAmbience(near, immediate) {
+    if (!built || paused) return;
+    var t = now(), tc = immediate ? 0.8 : 0.5;
+    A.bedG.gain.setTargetAtTime(AMB_BED * (1 - 0.5 * near), t, tc);
+    A.windG.gain.setTargetAtTime(AMB_WIND * (1 - 0.6 * near), t, tc);
+    A.murG.gain.setTargetAtTime(AMB_MUR + 0.05 * Math.pow(near, 1.5), t, tc);
   }
   function ambient(sim, dt) {
     if (paused || dt <= 0) return;
@@ -517,7 +550,7 @@
     var s = ctx.createBufferSource(); s.buffer = A.brown; s.loop = true;
     var f = F('lowpass', 160, 0.6), g = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     f.frequency.setValueAtTime(140, t); f.frequency.linearRampToValueAtTime(520, t + dur * 0.5); f.frequency.linearRampToValueAtTime(130, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09 * (1 - 0.6 * lastMaxAud), t + dur * 0.5); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.032 * (1 - 0.6 * lastMaxAud), t + dur * 0.5); g.gain.linearRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g);
     if (p) { p.pan.setValueAtTime(-0.8 * dir, t); p.pan.linearRampToValueAtTime(0.8 * dir, t + dur); g.connect(p); p.connect(A.amb); } else g.connect(A.amb);
     s.start(t, rnd(0, 1)); s.stop(t + dur + 0.1); trackSfx(s);
@@ -549,8 +582,11 @@
   function evDanceStart(ev) {
     var t = now() + 0.01;
     if (ev && ev.kind === 'door') {
+      doorT = DOOR_DANCE; doorClub = ev.clubId || null;
+      if (!doorClub) { var bd = 0, k; for (k in CS) if (CS[k].aud > bd) { bd = CS[k].aud; doorClub = k; } }
       tone(t, { f: 90, f2: 48, g: 0.3, d: 0.4, fd: 0.15, prio: true });
       noise(t, { type: 'lowpass', f: 400, f2: 1800, q: 0.5, g: 0.1, d: 0.5, a: 0.2, send: 0.4, prio: true });
+      tone(t + 4.4, { f: 120, f2: 46, g: 0.22, d: 0.5, fd: 0.18, prio: true });   // golpe de cierre de la pose final
     } else {
       tone(t, { f: 100, f2: 55, g: 0.15, d: 0.2, fd: 0.08 });
     }
@@ -655,7 +691,10 @@
       want = 'play'; paused = false;
       clubsList = (level && level.clubs) || [];
       for (var k in CS) if (CS[k].inst) killInst(CS[k].inst);
-      CS = {};
+      if (storeS && storeS.inst) killInst(storeS.inst);
+      CS = {}; storeS = null; doorT = 0; doorClub = null;
+      var sw = level && level.store && level.store.window;
+      storeWin = sw && isFinite(sw.x) && isFinite(sw.z) ? sw : null;
       if (built && !muted) startMode('play'); else if (built) mode = 'play';
     },
     pause: function (on) {
@@ -664,7 +703,8 @@
       var t = now();
       A.musicLP.frequency.setTargetAtTime(paused ? 520 : 20000, t, paused ? 0.12 : 0.2);
       A.musicDuck.gain.setTargetAtTime(paused ? 0.6 : 1, t, 0.15);
-      if (paused) { A.bedG.gain.setTargetAtTime(0.03, t, 0.2); A.murG.gain.setTargetAtTime(0, t, 0.2); }
+      if (paused) { A.bedG.gain.setTargetAtTime(0.03, t, 0.2); A.windG.gain.setTargetAtTime(0.01, t, 0.2); A.murG.gain.setTargetAtTime(0, t, 0.2); }
+      else if (mode === 'play') setAmbience(lastMaxAud, false);
     },
     update: update,
     event: event,
@@ -692,7 +732,7 @@
     bpm: BPM,
     /* Sólo para pruebas offline (dev/): arma todo sobre un OfflineAudioContext y programa `dur` segundos. */
     __offline: function (octx, cfg) {
-      ctx = octx; built = false; failed = false; ALL = []; CS = {}; streetI = null; menuI = null; muted = false; paused = false;
+      ctx = octx; built = false; failed = false; ALL = []; CS = {}; menuI = null; storeS = null; doorT = 0; doorClub = null; muted = false; paused = false;
       build();
       nextN = Math.round((cfg.startBar || 0) * 16); T0 = -nextN * STEP;
       DBG = cfg.mute || {}; for (var vv in DEFAULT_VOL) vol[vv] = DEFAULT_VOL[vv];
@@ -700,7 +740,7 @@
       applyVols();
       if (cfg.menu) { want = 'menu'; startMode('menu'); setInst(menuI, STY.menu.trim, 6500, 0, 0.22, false, true); }
       else {
-        want = 'play'; clubsList = cfg.level.clubs; mode = 'play'; startMode('play');
+        want = 'play'; clubsList = cfg.level.clubs; storeWin = cfg.level.store ? cfg.level.store.window : null; mode = 'play'; startMode('play');
         update(cfg.sim, 0, cfg.heading || 0);
       }
       scheduleUntil(cfg.dur + 0.5);

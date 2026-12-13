@@ -1,4 +1,4 @@
-/* VS_Tex — texturas de canvas de EFX Night Run (noche): fachadas con ventanas encendidas, locales, carteles de neón,
+/* VS_Tex — texturas de canvas de EFX Night Run (v2: hora rosa, negro + rojo fuego + fueguitos, fucsia solo de acento): fachadas con ventanas encendidas, locales, carteles de neón,
  * billboards con el wordmark EUFORIAX, bandera del orgullo, mural y calcos de brillo. Las usa js/render/world.js.
  * Todo procedural (sin imágenes externas). Las texturas con texto se repintan solas cuando cargan las fuentes.
  */
@@ -42,7 +42,7 @@
     for (let y = 0; y < S; y += 8) for (let x = (y / 8) % 2 ? 0 : 12; x < S; x += 24) { g.fillStyle = `rgba(${r() < 0.5 ? '40,30,50' : '255,250,255'},${r() * 0.06})`; g.fillRect(x, y, 23, 7); }
     noise(g, S, S, 4000, r, 0.12);
     h.fillStyle = '#1e1a2a'; h.fillRect(0, 0, S, S);   // la pared apenas se ve contra el cielo
-    const lit = [['#ffcf8a', 0.5], ['#ffe2b8', 0.2], ['#a8d8ff', 0.12], ['#c58cff', 0.1], ['#ff7ad9', 0.08]];
+    const lit = [['#ffc477', 0.42], ['#ffe2b8', 0.26], ['#ff9a5c', 0.14], ['#ffd8a8', 0.1], ['#ff8aa8', 0.08]];
     for (let fy = 0; fy < 4; fy++) {
       g.fillStyle = 'rgba(30,22,40,.55)'; g.fillRect(0, fy * 128 + 120, S, 8);
       for (let fx = 0; fx < 4; fx++) {
@@ -51,7 +51,7 @@
         g.fillStyle = '#16141f'; g.fillRect(X, Y, W, H);
         const gr = g.createLinearGradient(X, Y, X + W, Y + H); gr.addColorStop(0, 'rgba(120,110,190,.25)'); gr.addColorStop(0.6, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(X, Y, W, H);
         g.fillStyle = '#3a3542'; g.fillRect(X + W / 2 - 2, Y, 4, H);
-        if (r() < 0.36) {
+        if (r() < 0.58) {
           let u = r(), c = lit[0][0]; for (const [cc, p] of lit) { if (u < p) { c = cc; break; } u -= p; }
           const k = 0.55 + r() * 0.45;
           const gl = h.createLinearGradient(X, Y, X, Y + H); gl.addColorStop(0, c); gl.addColorStop(1, shade(c, 0.55));
@@ -74,9 +74,9 @@
     const W = 1024, H = 320, a = canvas(W, H), e = canvas(W, H), g = a.getContext('2d'), h = e.getContext('2d'), r = rng(4242);
     h.fillStyle = '#000'; h.fillRect(0, 0, W, H);
     const cells = [
-      { kind: 'shutter', tag: '#ff2bd6' }, { kind: 'shop', name: 'KIOSCO 24H', bg: '#2a2f3a', glow: '#fff1c2', sign: '#ffe14d' },
-      { kind: 'bar', name: 'BAR', glow: '#ffb35c', sign: '#ff7a3d' }, { kind: 'shutter', tag: '#7b2cff' },
-      { kind: 'shop', name: 'PIZZA', bg: '#3a1e1a', glow: '#ffd08a', sign: '#ff3b3b' }, { kind: 'store', name: 'EUFORIAX', glow: '#ff5fd0', sign: '#ff2bd6' },
+      { kind: 'shutter', tag: '#e0102a', text: 'EUFORIAX' }, { kind: 'shop', name: 'KIOSCO 24H', bg: '#2a2f3a', glow: '#fff1c2', sign: '#ffe14d' },
+      { kind: 'bar', name: 'BAR', glow: '#ffb35c', sign: '#ff7a3d' }, { kind: 'shutter', tag: '#ff8a1e', text: 'AMOR ES AMOR' },
+      { kind: 'shop', name: 'PIZZA', bg: '#3a1e1a', glow: '#ffd08a', sign: '#ff3b3b' }, { kind: 'store', name: 'EUFORIAX', glow: '#ff8a7a', sign: '#ff2236' },
       { kind: 'shop', name: 'TATTOO', bg: '#12121a', glow: '#99ffff', sign: '#2ee6ff' }, { kind: 'shop', name: 'FARMACIA', bg: '#e9f2ea', glow: '#e9fff0', sign: '#24d36a' },
     ];
     cells.forEach((c, i) => {
@@ -89,6 +89,12 @@
         g.lineWidth = 7; g.lineCap = 'round'; g.strokeStyle = c.tag; g.beginPath();
         for (let k = 0; k < 5; k++) { const sx = X + 40 + k * 38, sy = Y + 90 + (r() - 0.5) * 30; g.moveTo(sx, sy); g.quadraticCurveTo(sx + 20, sy - 40 * r(), sx + 30, sy + 20 * (r() - 0.5)); }
         g.stroke(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke();
+        if (c.text) {   // graffiti con letras gordas
+          g.save(); g.translate(X + 128, Y + 92); g.rotate(-0.08); fit(g, c.text, 54, 220); g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#140608'; g.strokeText(c.text, 0, 0); g.fillStyle = c.tag; g.fillText(c.text, 0, 0);
+          g.lineWidth = 2; g.strokeStyle = '#fff4e8'; g.strokeText(c.text, 0, 0); g.restore();
+          flameIcon(g, X + 222, Y + 52, 30, c.tag, 8);
+        }
       } else {
         g.fillStyle = '#1b1922'; g.fillRect(X + 6, Y + 6, 244, 34);
         fit(g, c.name, 26, 220); g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -99,7 +105,7 @@
         const gl = h.createLinearGradient(0, gy, 0, gy + gh); gl.addColorStop(0, c.glow); gl.addColorStop(1, shade(c.glow, 0.4));
         h.globalAlpha = c.kind === 'store' ? 0.9 : 0.62; h.fillStyle = gl; h.fillRect(gx, gy, gw, gh); h.globalAlpha = 1;
         for (let k = 0; k < 6; k++) { const sx = gx + 8 + k * 37; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(sx, gy + 60 + (k % 2) * 8, 26, 40); h.fillStyle = 'rgba(0,0,0,.5)'; h.fillRect(sx, gy + 60 + (k % 2) * 8, 26, 40); }
-        if (c.kind === 'store') { h.fillStyle = '#ff2bd6'; h.font = `900 30px ${DISPLAY}`; h.fillText('♥', gx + 40, gy + 34); h.fillText('♥', gx + gw - 40, gy + 34); g.fillStyle = '#ff2bd6'; g.fillRect(gx, gy, gw, 4); }
+        if (c.kind === 'store') { flameIcon(h, gx + 40, gy + 50, 34, '#ff4a2a', 14); flameIcon(h, gx + gw - 40, gy + 50, 34, '#ff4a2a', 14); g.fillStyle = '#e0102a'; g.fillRect(gx, gy, gw, 4); }
         if (c.kind === 'bar') { for (let k = 0; k < 4; k++) { h.fillStyle = '#ffcf7a'; h.beginPath(); h.arc(gx + 30 + k * 56, gy + 14, 6, 0, 7); h.fill(); } }
         if (c.name === 'FARMACIA') { h.fillStyle = '#24d36a'; h.fillRect(gx + gw - 40, gy + 10, 24, 8); h.fillRect(gx + gw - 32, gy + 2, 8, 24); }
         g.fillStyle = '#4b4654'; g.fillRect(gx + gw / 2 - 2, gy, 4, gh); h.fillStyle = '#000'; h.fillRect(gx + gw / 2 - 2, gy, 4, gh);
@@ -125,6 +131,7 @@
         const tw = g.measureText(name).width;
         g.shadowColor = alt; g.shadowBlur = 22; g.strokeStyle = alt; g.lineWidth = 8; g.lineCap = 'round';
         g.beginPath(); g.moveTo(W / 2 - tw / 2, RH - 30); g.lineTo(W / 2 + tw / 2, RH - 30); g.stroke();
+        if (c.id !== 'pride-room' && tw < W - 200) { flameIcon(g, W / 2 - tw / 2 - 60, RH / 2 + 30, 70, alt, 24); flameIcon(g, W / 2 + tw / 2 + 60, RH / 2 + 30, 70, alt, 24); }
         g.restore();
       });
     }, { aniso: 8 });
@@ -136,12 +143,14 @@
     return textTex(W, RH * n, (g) => {
       texts.forEach((txt, i) => {
         g.save(); g.translate(0, i * RH);
-        const bg = g.createLinearGradient(0, 0, W, RH); bg.addColorStop(0, '#0b0614'); bg.addColorStop(1, '#1d0b2e'); g.fillStyle = bg; g.fillRect(0, 0, W, RH);
-        g.strokeStyle = '#ff2bd6'; g.lineWidth = 8; g.shadowColor = '#ff2bd6'; g.shadowBlur = 18; g.strokeRect(14, 14, W - 28, RH - 28); g.shadowBlur = 0;
+        const bg = g.createLinearGradient(0, 0, W, RH); bg.addColorStop(0, '#080305'); bg.addColorStop(1, '#2a0408'); g.fillStyle = bg; g.fillRect(0, 0, W, RH);
+        fireGlow(g, W, RH);
+        g.strokeStyle = '#e0102a'; g.lineWidth = 8; g.shadowColor = '#ff2236'; g.shadowBlur = 18; g.strokeRect(14, 14, W - 28, RH - 28); g.shadowBlur = 0;
+        g.fillStyle = '#ff2bd6'; g.fillRect(W - 120, RH - 26, 80, 5);
         g.textBaseline = 'middle';
         if (/^EUFORIA\s*X$/i.test(txt)) wordmark(g, W / 2, RH / 2 - 14, W - 140, 170);
-        else { fit(g, txt, 140, W - 120); g.textAlign = 'center'; g.shadowColor = '#7b2cff'; g.shadowBlur = 24; g.fillStyle = '#ffd1f3'; g.fillText(txt, W / 2, RH / 2 - 18); g.shadowBlur = 0; }
-        g.font = `600 30px ${BODY}`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,209,243,.85)'; g.fillText('euforiax.com.ar', W / 2, RH - 54);
+        else { fit(g, txt, 140, W - 220); g.textAlign = 'center'; g.shadowColor = '#ff2236'; g.shadowBlur = 24; g.fillStyle = '#fff0e6'; g.fillText(txt, W / 2, RH / 2 - 18); g.shadowBlur = 0; flameIcon(g, 80, RH / 2, 80, '#ff5a1e', 22); flameIcon(g, W - 80, RH / 2, 80, '#ff5a1e', 22); }
+        g.font = `600 30px ${BODY}`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,226,214,.9)'; g.fillText('euforiax.com.ar', W / 2, RH - 54);
         g.restore();
       });
     }, { aniso: 8 });
@@ -149,8 +158,28 @@
   function wordmark(g, cx, cy, maxW, size) {
     let s = size; for (; s > 20; s -= 4) { g.font = `900 ${s}px ${DISPLAY}`; if (g.measureText('EUFORIAX').width <= maxW) break; }
     const wa = g.measureText('EUFORIA').width, wx = g.measureText('X').width, x0 = cx - (wa + wx) / 2;
-    g.textAlign = 'left'; g.shadowColor = '#ff8be6'; g.shadowBlur = 16; g.fillStyle = '#fff4fc'; g.fillText('EUFORIA', x0, cy);
-    g.shadowColor = '#ff2bd6'; g.shadowBlur = 34; g.fillStyle = '#ff2bd6'; g.fillText('X', x0 + wa, cy); g.shadowBlur = 0;
+    g.textAlign = 'left'; g.shadowColor = '#ff3a2a'; g.shadowBlur = 18; g.fillStyle = '#fff6ee'; g.fillText('EUFORIA', x0, cy);
+    g.shadowColor = '#ff2bd6'; g.shadowBlur = 40; g.fillStyle = '#ff1a34'; g.fillText('X', x0 + wa, cy);
+    g.shadowColor = '#ff5a1e'; g.shadowBlur = 16; g.fillText('X', x0 + wa, cy); g.shadowBlur = 0;
+    flameIcon(g, x0 + wa + wx * 0.5, cy - s * 0.52, s * 0.42, '#ff6a1e', s * 0.12);
+  }
+  // fueguito de neón (icono de llama): trazo con resplandor, centro (x,y) de la base, alto s
+  function flameIcon(g, x, y, s, color, blur = 12) {
+    g.save(); g.translate(x, y); g.lineJoin = 'round'; g.lineCap = 'round';
+    const path = () => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-s * 0.42, -s * 0.02, -s * 0.46, -s * 0.42, -s * 0.18, -s * 0.66);
+      g.bezierCurveTo(-s * 0.16, -s * 0.46, -s * 0.06, -s * 0.4, -s * 0.02, -s * 0.36); g.bezierCurveTo(-s * 0.1, -s * 0.66, s * 0.06, -s * 0.86, s * 0.1, -s);
+      g.bezierCurveTo(s * 0.16, -s * 0.74, s * 0.48, -s * 0.56, s * 0.4, -s * 0.24); g.bezierCurveTo(s * 0.36, -s * 0.06, s * 0.2, 0, 0, 0); g.closePath(); };
+    path(); g.shadowColor = color; g.shadowBlur = blur; g.fillStyle = color; g.globalAlpha = 0.35; g.fill(); g.globalAlpha = 1;
+    g.lineWidth = Math.max(2, s * 0.07); g.strokeStyle = color; g.stroke(); g.shadowBlur = blur * 0.4; g.lineWidth = Math.max(1, s * 0.03); g.strokeStyle = '#fff1d8'; g.stroke();
+    g.beginPath(); g.moveTo(0, -s * 0.08); g.bezierCurveTo(-s * 0.16, -s * 0.12, -s * 0.12, -s * 0.34, 0, -s * 0.46); g.bezierCurveTo(s * 0.12, -s * 0.3, s * 0.14, -s * 0.12, 0, -s * 0.08);
+    g.fillStyle = '#ffd36a'; g.shadowColor = '#ffb020'; g.shadowBlur = blur * 0.6; g.fill();
+    g.restore();
+  }
+  VT.flameIcon = flameIcon;
+  // resplandor de fuego al pie del cartel
+  function fireGlow(g, W, H) {
+    const q = g.createLinearGradient(0, H, 0, H * 0.45); q.addColorStop(0, 'rgba(255,70,20,.35)'); q.addColorStop(1, 'rgba(255,70,20,0)');
+    g.fillStyle = q; g.fillRect(0, H * 0.45, W, H * 0.55);
   }
   VT.wordmark = wordmark;
 
@@ -211,16 +240,173 @@
   // degradé fucsia → violeta (caras de las letras E F X)
   VT.letterFace = function () {
     const c = canvas(16, 256), g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 256);
-    q.addColorStop(0, '#ffc2f2'); q.addColorStop(0.22, '#ff2bd6'); q.addColorStop(0.78, '#a52cff'); q.addColorStop(1, '#7b2cff');
+    q.addColorStop(0, '#ffe2a8'); q.addColorStop(0.2, '#ff8a2a'); q.addColorStop(0.55, '#ff2236'); q.addColorStop(0.88, '#c0001c'); q.addColorStop(1, '#ff2bd6');
     g.fillStyle = q; g.fillRect(0, 0, 16, 256);
     return tex(c, { aniso: 1 });
   };
   // reflejo para el cromo (equirectangular falso: cielo violeta, horizonte con neones, piso oscuro)
   VT.chromeEnv = function () {
     const c = canvas(512, 256), g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 256);
-    q.addColorStop(0, '#1a1b4a'); q.addColorStop(0.4, '#6b3aaa'); q.addColorStop(0.5, '#fff0fb'); q.addColorStop(0.54, '#ff2bd6'); q.addColorStop(0.62, '#2a1840'); q.addColorStop(1, '#0a0610');
+    q.addColorStop(0, '#3d2470'); q.addColorStop(0.3, '#b23a5a'); q.addColorStop(0.45, '#ff9a6a'); q.addColorStop(0.5, '#fff1e0'); q.addColorStop(0.54, '#ff4a2a'); q.addColorStop(0.62, '#3a2030'); q.addColorStop(1, '#120a10');
     g.fillStyle = q; g.fillRect(0, 0, 512, 256);
-    const r = rng(5); for (let i = 0; i < 40; i++) { g.fillStyle = ['#ff2bd6', '#9b5cff', '#2ee6ff', '#ffe9fb'][i % 4]; g.fillRect(r() * 512, 104 + r() * 30, 6 + r() * 30, 3 + r() * 8); }
+    const r = rng(5); for (let i = 0; i < 40; i++) { g.fillStyle = ['#ff2236', '#ff8a2a', '#ff2bd6', '#fff1e0'][i % 4]; g.fillRect(r() * 512, 104 + r() * 30, 6 + r() * 30, 3 + r() * 8); }
     const t = tex(c); t.mapping = T.EquirectangularReflectionMapping; return t;
+  };
+
+  // ================================================================ v2
+  // llama para los fueguitos (Points): gris = intensidad; el núcleo blanco sale de a^2 en el shader
+  VT.flame = function () {
+    const c = canvas(128, 128), g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128);
+    g.shadowColor = '#fff'; g.shadowBlur = 18;
+    const q = g.createRadialGradient(64, 92, 2, 64, 80, 60); q.addColorStop(0, '#fff'); q.addColorStop(0.35, 'rgba(255,255,255,.75)'); q.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = q; g.beginPath(); g.moveTo(64, 8); g.bezierCurveTo(78, 40, 100, 60, 96, 88); g.bezierCurveTo(92, 112, 36, 112, 32, 88); g.bezierCurveTo(28, 60, 50, 40, 64, 8); g.fill();
+    // convertir luminancia en alfa
+    const d = g.getImageData(0, 0, 128, 128), a = d.data; for (let i = 0; i < a.length; i += 4) { const l = a[i]; a[i] = a[i + 1] = a[i + 2] = 255; a[i + 3] = l; }
+    g.putImageData(d, 0, 0);
+    return tex(c, { linear: true, aniso: 1 });
+  };
+
+  // cartel de neón «EUFORIAX» (transparente, 1024x256) para techos y la marquesina de la tienda
+  VT.neonWordmark = function () {
+    return textTex(1024, 256, (g, W, H) => {
+      g.clearRect(0, 0, W, H); g.textBaseline = 'middle';
+      wordmark(g, W / 2 + 10, H / 2 + 18, W - 220, 190);
+      flameIcon(g, 70, H / 2 + 70, 120, '#ff5a1e', 26); flameIcon(g, W - 70, H / 2 + 70, 120, '#ff5a1e', 26);
+    }, { aniso: 8 });
+  };
+
+  // logo pintado en el asfalto (transparente 1024x256)
+  VT.logoDecal = function () {
+    return textTex(1024, 256, (g, W, H) => {
+      g.clearRect(0, 0, W, H); g.textBaseline = 'middle';
+      let s = 180; for (; s > 20; s -= 4) { g.font = `900 ${s}px ${DISPLAY}`; if (g.measureText('EUFORIAX').width <= W - 120) break; }
+      const wa = g.measureText('EUFORIA').width, wx = g.measureText('X').width, x0 = W / 2 - (wa + wx) / 2;
+      g.textAlign = 'left'; g.globalAlpha = 0.85; g.fillStyle = '#f4ece6'; g.fillText('EUFORIA', x0, H / 2 + 10); g.fillStyle = '#e0102a'; g.fillText('X', x0 + wa, H / 2 + 10);
+      g.globalAlpha = 1; flameIcon(g, x0 + wa + wx / 2, H / 2 - s * 0.42, s * 0.36, '#ff6a1e', 0);
+    }, { aniso: 8 });
+  };
+
+  // banners verticales (4 de 128x512) + 2 afiches de parada (256x512). Atlas 1024x512.
+  VT.BANNER_UV = (i) => i < 4 ? [i * 128 / 1024, 0, (i + 1) * 128 / 1024, 1] : [(512 + (i - 4) * 256) / 1024, 0, (512 + (i - 3) * 256) / 1024, 1];
+  VT.banners = function () {
+    return textTex(1024, 512, (g, W, H) => {
+      const vert = (X, txt, bg, fg, flame) => {
+        g.save(); g.beginPath(); g.rect(X, 0, 128, 512); g.clip();
+        const q = g.createLinearGradient(0, 0, 0, 512); q.addColorStop(0, bg[0]); q.addColorStop(1, bg[1]); g.fillStyle = q; g.fillRect(X, 0, 128, 512);
+        g.fillStyle = '#ff2bd6'; g.fillRect(X + 10, 496, 108, 4);
+        g.translate(X + 64, 300); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.textBaseline = 'middle';
+        if (txt === 'EUFORIAX') { g.save(); wordmark(g, 0, 0, 360, 84); g.restore(); }
+        else { fit(g, txt, 70, 360); g.fillStyle = fg; g.shadowColor = '#ff3a2a'; g.shadowBlur = 10; g.fillText(txt, 0, 0); g.shadowBlur = 0; }
+        g.restore();
+        if (flame) flameIcon(g, X + 64, 118, 76, '#ff6a1e', 14);
+      };
+      vert(0, 'EUFORIAX', ['#0a0406', '#2a0408'], '#fff', true);
+      vert(128, 'EFX15', ['#c0001c', '#5a0010'], '#fff2e6', true);
+      vert(256, 'SENTÍ LA LIBERTAD', ['#140608', '#3a0a10'], '#ffe6d6', false);
+      vert(384, 'EUFORIAX', ['#e0102a', '#7a0012'], '#fff', true);
+      const poster = (X, big, small) => {
+        g.save(); g.beginPath(); g.rect(X, 0, 256, 512); g.clip();
+        const q = g.createLinearGradient(0, 0, 0, 512); q.addColorStop(0, '#120406'); q.addColorStop(0.6, '#3a0610'); q.addColorStop(1, '#c0001c'); g.fillStyle = q; g.fillRect(X, 0, 256, 512);
+        fireGlow(g, W, 512);
+        flameIcon(g, X + 128, 250, 150, '#ff6a1e', 30);
+        g.textBaseline = 'middle'; wordmark(g, X + 128, 64, 220, 46);
+        g.textAlign = 'center'; fit(g, big, 64, 220); g.fillStyle = '#fff6ee'; g.shadowColor = '#ff2236'; g.shadowBlur = 16; g.fillText(big, X + 128, 330); g.shadowBlur = 0;
+        g.font = `700 22px ${BODY}`; g.fillStyle = '#ffd9c8'; g.fillText(small, X + 128, 380);
+        g.font = `600 20px ${BODY}`; g.fillStyle = '#ffffff'; g.fillText('euforiax.com.ar', X + 128, 470);
+        g.fillStyle = '#ff2bd6'; g.fillRect(X + 88, 492, 80, 4);
+        g.restore();
+      };
+      poster(512, 'EFX15', '15% OFF en tu compra');
+      poster(768, 'SENTÍ LA', 'LIBERTAD · +18');
+    }, { aniso: 8 });
+  };
+
+  // pantallas LED animadas: atlas de 2 filas (512x256 c/u); update(t) repinta ~10 fps
+  VT.ledScreens = function () {
+    const W = 512, RH = 256, c = canvas(W, RH * 2), g = c.getContext('2d'), t = tex(c, { aniso: 4 });
+    const dots = canvas(W, RH), dg = dots.getContext('2d');
+    dg.fillStyle = 'rgba(0,0,0,.42)'; for (let y = 0; y < RH; y += 4) dg.fillRect(0, y + 3, W, 1); for (let x = 0; x < W; x += 4) dg.fillRect(x + 3, 0, 1, RH);
+    const MSG = [
+      [{ k: 'big', a: 'EFX15', b: '15% OFF' }, { k: 'url' }, { k: 'mark' }],
+      [{ k: 'big', a: 'SENTÍ LA', b: 'LIBERTAD' }, { k: 'mark' }, { k: 'big', a: '15% OFF', b: 'CÓDIGO EFX15' }],
+    ];
+    function frame(row, time) {
+      const list = MSG[row], dur = 3.2, idx = Math.floor((time + row * 1.6) / dur) % list.length, ph = ((time + row * 1.6) % dur) / dur, m = list[idx];
+      g.save(); g.translate(0, row * RH); g.beginPath(); g.rect(0, 0, W, RH); g.clip();
+      const q = g.createLinearGradient(0, 0, W, RH); q.addColorStop(0, '#120306'); q.addColorStop(1, idx % 2 ? '#3a0610' : '#24040a'); g.fillStyle = q; g.fillRect(0, 0, W, RH);
+      // barrido de luz y llamas que suben
+      for (let k = 0; k < 7; k++) { const x = ((k * 83 + time * 60) % (W + 80)) - 40, hgt = 40 + 30 * Math.sin(time * 3 + k); flameIcon(g, x, RH + 6, hgt, k % 3 ? '#ff4a1e' : '#ff2236', 10); }
+      const inK = Math.min(1, ph * 6), slide = (1 - inK) * W * 0.6;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      if (m.k === 'big') {
+        fit(g, m.a, 110, W - 60); g.fillStyle = '#fff4ec'; g.shadowColor = '#ff2236'; g.shadowBlur = 18; g.fillText(m.a, W / 2 + slide, 92);
+        fit(g, m.b, 64, W - 80); g.fillStyle = Math.floor(time * 4) % 2 ? '#ff3a2a' : '#ff6a2a'; g.fillText(m.b, W / 2 - slide, 178); g.shadowBlur = 0;
+      } else if (m.k === 'url') {
+        fit(g, 'euforiax.com.ar', 70, W - 50, BODY, '800 '); g.fillStyle = '#ffffff'; g.shadowColor = '#ff2236'; g.shadowBlur = 16; g.fillText('euforiax.com.ar', W / 2 + slide, RH / 2 - 10);
+        g.font = `700 30px ${BODY}`; g.fillStyle = '#ff9a7a'; g.shadowBlur = 0; g.fillText('bienestar sexual · +18', W / 2, RH / 2 + 56);
+      } else { g.globalAlpha = inK; wordmark(g, W / 2, RH / 2 + 10, W - 60, 96); g.globalAlpha = 1; }
+      g.fillStyle = '#ff2bd6'; g.fillRect(W * ph, RH - 6, 40, 4);
+      g.drawImage(dots, 0, 0);
+      g.restore();
+    }
+    function update(time) { frame(0, time); frame(1, time); t.needsUpdate = true; }
+    update(0);
+    return { map: t, update };
+  };
+
+  // atlas de la tienda (1024x1024): 8 tarjetas de producto con la foto real (4x2 de 256), cartel «NUEVO», banda y pared
+  VT.STORE_PRODUCTS = [
+    { id: '257622980', name: 'Succionador Amouva' }, { id: '264931874', name: 'Rabbit Stellar' },
+    { id: '248942806', name: 'Multifunción USB' }, { id: '253373506', name: 'Lubricante neutro' },
+    { id: '253373310', name: 'Toy cleaner' }, { id: '384068145', name: 'Arnés eco cuero' },
+    { id: '384070679', name: 'Antifaz de raso' }, { id: '249013611', name: 'Cartas Kamasutra' },
+  ];
+  VT.STORE_UV = {
+    prod: (i) => { const cx = i % 4, cy = Math.floor(i / 4); return [cx / 4, 1 - (cy + 1) / 4, (cx + 1) / 4, 1 - cy / 4]; },
+    photo: (i) => { const cx = i % 4, cy = Math.floor(i / 4); return [(cx * 256 + 18) / 1024, 1 - (cy * 256 + 214) / 1024, (cx * 256 + 238) / 1024, 1 - (cy * 256 + 14) / 1024]; },
+    sign: [0, 1 - 640 / 1024, 1, 1 - 512 / 1024],
+    band: [0, 1 - 768 / 1024, 1, 1 - 640 / 1024],
+    wall: [0, 0, 1, 1 - 768 / 1024],
+  };
+  VT.storeAtlas = function (base) {
+    base = base || 'assets/productos/';
+    const S = 1024, c = canvas(S, S), g = c.getContext('2d'), t = tex(c, { aniso: 8 }), imgs = [];
+    function card(i) {
+      const p = VT.STORE_PRODUCTS[i], X = (i % 4) * 256, Y = Math.floor(i / 4) * 256;
+      g.save(); g.beginPath(); g.rect(X, Y, 256, 256); g.clip();
+      g.fillStyle = '#ffffff'; g.fillRect(X, Y, 256, 256);
+      const im = imgs[i];
+      if (im && im.complete && im.naturalWidth) { try { g.drawImage(im, X + 18, Y + 14, 220, 200); } catch (e) { /* nada */ } }
+      else { g.fillStyle = '#f3e6ea'; g.fillRect(X + 18, Y + 14, 220, 200); flameIcon(g, X + 128, Y + 150, 90, '#e0102a', 0); }
+      g.fillStyle = '#0c0608'; g.fillRect(X, Y + 218, 256, 38);
+      fit(g, p.name, 22, 230, BODY, '800 '); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(p.name, X + 128, Y + 237);
+      g.fillStyle = '#e0102a'; g.fillRect(X, Y + 216, 256, 3);
+      g.restore();
+    }
+    function paint() {
+      for (let i = 0; i < 8; i++) card(i);
+      // cartel NUEVO (1024x128)
+      g.fillStyle = '#0a0406'; g.fillRect(0, 512, S, 128);
+      g.strokeStyle = '#e0102a'; g.lineWidth = 6; g.strokeRect(6, 518, S - 12, 116);
+      g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = `900 64px ${DISPLAY}`;
+      g.fillStyle = '#ff2236'; g.fillText('NUEVO', 70, 578); const nw = g.measureText('NUEVO').width;
+      g.fillStyle = '#ff2bd6'; g.fillText('·', 90 + nw, 578);
+      fit(g, 'MÁQUINA DEL PLACER', 64, S - nw - 200); g.fillStyle = '#fff4ec'; g.fillText('MÁQUINA DEL PLACER', 130 + nw, 578);
+      flameIcon(g, 36, 610, 56, '#ff6a1e', 8); flameIcon(g, S - 36, 610, 56, '#ff6a1e', 8);
+      // banda
+      const q = g.createLinearGradient(0, 0, S, 0); q.addColorStop(0, '#1a0206'); q.addColorStop(0.5, '#e0102a'); q.addColorStop(1, '#1a0206'); g.fillStyle = q; g.fillRect(0, 640, S, 128);
+      g.textAlign = 'center'; fit(g, 'BIENESTAR SEXUAL · JUGUETES · LENCERÍA · +18', 46, S - 80, BODY, '800 '); g.fillStyle = '#fff'; g.fillText('BIENESTAR SEXUAL · JUGUETES · LENCERÍA · +18', S / 2, 704);
+      // pared del fondo: rosa claro con logo y fueguitos
+      const w = g.createLinearGradient(0, 768, 0, S); w.addColorStop(0, '#fff3f0'); w.addColorStop(1, '#ffd6dc'); g.fillStyle = w; g.fillRect(0, 768, S, 256);
+      g.globalAlpha = 0.18; for (let k = 0; k < 14; k++) flameIcon(g, 40 + k * 72, 1010 - (k % 2) * 30, 60, '#e0102a', 0); g.globalAlpha = 1;
+      g.textBaseline = 'middle'; g.save(); g.shadowBlur = 0; wordmark(g, S / 2, 880, 560, 96); g.restore();
+      g.fillStyle = '#3a0a10'; g.font = `700 26px ${BODY}`; g.textAlign = 'center'; g.fillText('euforiax.com.ar', S / 2, 960);
+      t.needsUpdate = true;
+    }
+    VT.STORE_PRODUCTS.forEach((p, i) => { const im = new Image(); im.onload = () => { card(i); t.needsUpdate = true; }; im.onerror = () => {}; im.src = base + p.id + '.webp'; imgs[i] = im; });
+    paint();
+    live.push(paint);
+    return t;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

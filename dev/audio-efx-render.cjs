@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const DUR = +(process.argv[2] || 20), OUT = path.resolve(process.argv[3] || path.join(__dirname, '_shots'));
 const SR = 44100;
-const level = { clubs: [
+const level = { store: { window: { x: 30, z: 40 } }, clubs: [
   { id: 'club-efx', music: 'techno', x: 0, z: 0, door: { x: 0, z: 0 } },
   { id: 'pride-room', music: 'house', x: 60, z: 0, door: { x: 60, z: 0 } },
   { id: 'latex-bar', music: 'disco', x: 120, z: 0, door: { x: 120, z: 0 } },
@@ -15,7 +15,12 @@ const jobs = STEMS ? STEMS.flatMap(st => ALLP.map(p => ({ name: st + '-solo-' + 
   { name: 'techno', sim: { x: 0, z: 0 }, startBar: 8 }, { name: 'house', sim: { x: 60, z: 0 }, startBar: 8 },
   { name: 'disco', sim: { x: 120, z: 0 }, startBar: 8 }, { name: 'deep', sim: { x: 180, z: 0 }, startBar: 8 },
   { name: 'techno-break', sim: { x: 0, z: 0 }, startBar: 13 }, { name: 'house-lejos15m', sim: { x: 60, z: 15 }, startBar: 8 },
-  { name: 'street-lejos', sim: { x: 30, z: 40 }, startBar: 8 }, { name: 'street-solo-groove', sim: { x: 30, z: 40 }, startBar: 8, vol: { amb: 0, crowd: 0 } }, { name: 'street-solo-bed', sim: { x: 30, z: 40 }, startBar: 8, vol: { music: 0 } }, { name: 'menu', menu: true, startBar: 8 },
+{ name: 'v2-lejos', file: 'v2-audio-far', sim: { x: 30, z: 40 }, startBar: 8 },
+  { name: 'v2-puerta', file: 'v2-audio-door', sim: { x: 0, z: 0 }, startBar: 8 },
+  { name: 'v2-20m', file: 'v2-audio-20m', sim: { x: 0, z: 20 }, startBar: 8 },
+  { name: 'v2-baile-puerta', file: 'v2-audio-dancedoor', sim: { x: 0, z: 3, dance: { kind: 'door', clubId: 'club-efx' } }, startBar: 8 },
+  { name: 'v2-lounge', file: 'v2-audio-lounge', sim: { x: 30, z: 45 }, startBar: 8, store: true },
+  { name: 'menu', menu: true, startBar: 8 },
   { name: 'eventos', sim: { x: 30, z: 40 }, startBar: 8, events: [
     { at: 0.5, ev: { type: 'pickup', letter: 'E' } }, { at: 2.0, ev: { type: 'pickup', letter: 'F' } }, { at: 3.5, ev: { type: 'pickup', letter: 'X' } },
     { at: 5.0, ev: { type: 'efx' } }, { at: 9.0, ev: { type: 'danceMove', kind: 'free1', points: 60, multiplier: 1 } }, { at: 9.5, ev: { type: 'danceMove', kind: 'free1', points: 60, multiplier: 1.25 } },
@@ -33,7 +38,7 @@ const jobs = STEMS ? STEMS.flatMap(st => ALLP.map(p => ({ name: st + '-solo-' + 
     const res = await pg.evaluate(async ({ j, level, dur, SR }) => {
       if (j.mute) { /* stems */ }
       const oc = new OfflineAudioContext(2, SR * dur, SR);
-      VS_Audio.__offline(oc, { level, sim: j.sim, menu: j.menu, dur, startBar: j.startBar, events: j.events, heading: 0, mute: j.mute, vol: j.vol });
+      VS_Audio.__offline(oc, { level: j.store ? level : { clubs: level.clubs }, sim: j.sim, menu: j.menu, dur, startBar: j.startBar, events: j.events, heading: 0, mute: j.mute, vol: j.vol });
       const buf = await oc.startRendering();
       const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, pcm = new Int16Array(n * 2);
       for (let i = 0; i < n; i++) { pcm[2 * i] = Math.max(-1, Math.min(1, L[i])) * 32767; pcm[2 * i + 1] = Math.max(-1, Math.min(1, R[i])) * 32767; }
@@ -44,7 +49,7 @@ const jobs = STEMS ? STEMS.flatMap(st => ALLP.map(p => ({ name: st + '-solo-' + 
     // WAV
     const hdr = Buffer.alloc(44); hdr.write('RIFF', 0); hdr.writeUInt32LE(36 + pcm.length, 4); hdr.write('WAVEfmt ', 8); hdr.writeUInt32LE(16, 16); hdr.writeUInt16LE(1, 20); hdr.writeUInt16LE(2, 22);
     hdr.writeUInt32LE(SR, 24); hdr.writeUInt32LE(SR * 4, 28); hdr.writeUInt16LE(4, 32); hdr.writeUInt16LE(16, 34); hdr.write('data', 36); hdr.writeUInt32LE(pcm.length, 40);
-    fs.writeFileSync(path.join(OUT, 'efx-audio-' + j.name + '.wav'), Buffer.concat([hdr, pcm]));
+    fs.writeFileSync(path.join(OUT, (j.file || 'efx-audio-' + j.name) + '.wav'), Buffer.concat([hdr, pcm]));
     // análisis: mono, pico, RMS, energía por banda (FFT 4096 promediada)
     const mono = new Float32Array(n); let pk = 0, e = 0;
     for (let i = 0; i < n; i++) { const l = f[2 * i] / 32768, r = f[2 * i + 1] / 32768; mono[i] = (l + r) / 2; pk = Math.max(pk, Math.abs(l), Math.abs(r)); e += (l * l + r * r) / 2; }

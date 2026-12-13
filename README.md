@@ -20,3 +20,9 @@ SQLite en `data/efx-night-run.db`: leads (nombre, mail, edad, consentimiento, op
 ## Configuración
 
 `js/config.js` define cupón, estilos, personajes y productos (completar `img` de cada producto con la URL de la foto). Variable `VS_COUPON_CODE` para cambiar el código del cupón en el servidor. Más detalle en `docs/DESPLIEGUE.md` y el contrato técnico en `docs/SPEC-EFX.md`.
+
+## UI v2 (consejos, brújula, tutorial)
+- Consejos de cuidado: `VS_I18N.tips(lang)` (16, todos del blog; `th` = letra E/F/X con la que salen, `src` = slug). Se muestran en «Cómo se juega», al agarrar cada letra (`pickup`), en `storeVisit` (+100 si `first`) y en la pantalla final. `VS_UI.showTip(i?)` muestra uno a mano.
+- HUD: «Próxima: F · 34 m» + flecha (usa `sim.mission.target` y `sim.heading`). Tutorial de 3 pasos la primera vez (`localStorage efx.tutorial`). La pausa tiene sonido y volumen (`VS_Audio`).
+- Carrusel: fotos en `assets/productos/<id>.webp`; si una no carga, vuelve a la tarjeta ilustrada. Los productos con `price: null` no muestran precio.
+- Paleta: negro, rojo fuego (#e0102a / #b0001c), llama (#ff6a1a) y cromo; el fucsia queda como acento chico.

@@ -13,7 +13,7 @@
   var cache = {};
 
   var DEFAULT_HAIR = { style: 'short', color: '#2b1d14' };
-  var HAIR_COLORS = ['#15100c', '#2b1d14', '#7a4a26', '#d9b45a', '#ff2bd6'];
+  var HAIR_COLORS = ['#15100c', '#2b1d14', '#7a4a26', '#d9b45a', '#e0102a'];
 
   var S = {
     lang: 'es',
@@ -73,7 +73,7 @@
 
   /* ---------- personaje ---------- */
   function defaultChar() {
-    return { body: 'curvy', skin: 2, style: 'fetish', accent: '#ff2bd6', hair: { style: DEFAULT_HAIR.style, color: DEFAULT_HAIR.color } };
+    return { body: 'curvy', skin: 2, style: 'fetish', accent: '#e0102a', hair: { style: DEFAULT_HAIR.style, color: DEFAULT_HAIR.color } };
   }
   function normChar(c) {
     var d = defaultChar(); c = c || {};
@@ -153,7 +153,7 @@
   /* ---------- personaje ilustrado (tarjeta de respaldo sin VS_Riders.preview) ---------- */
   var BODY_W = { curvy: [78, 54, 90], slim: [62, 48, 62], athletic: [94, 66, 72], broad: [102, 86, 96] };
   function figureSvg(ch) {
-    var sk = C.skins[ch.skin] || C.skins[2], ac = ch.accent || '#ff2bd6', hc = (ch.hair && ch.hair.color) || '#2b1d14';
+    var sk = C.skins[ch.skin] || C.skins[2], ac = ch.accent || '#e0102a', hc = (ch.hair && ch.hair.color) || '#2b1d14';
     var m = BODY_W[ch.body] || BODY_W.curvy, sh = m[0] / 2, wa = m[1] / 2, hp = m[2] / 2, cx = 100, st = ch.style;
     var torsoPath = 'M' + (cx - sh) + ' 108 Q' + cx + ' 98 ' + (cx + sh) + ' 108 L' + (cx + wa) + ' 154 Q' + (cx + hp + 5) + ' 174 ' + (cx + hp) + ' 198 L' + (cx - hp) + ' 198 Q' + (cx - hp - 5) + ' 174 ' + (cx - wa) + ' 154Z';
     var legW = Math.max(14, hp * 0.82);
@@ -224,6 +224,69 @@
   function disposePreview() {
     if (pv && typeof pv.dispose === 'function') safe(function () { pv.dispose(); });
     pv = null;
+  }
+
+  /* ---------- fueguitos ---------- */
+  var FLAME = '<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.4 5 5.6 5 10.3A5.3 5.3 0 0 1 12 18a5.3 5.3 0 0 1-5-5.2c0-2 .9-3.4 2-4.5.1 1.3.7 2.1 1.5 2.5C10 8 10.6 4.6 12 2z" fill="currentColor"/><path d="M12 22c-2.6 0-4.5-1.7-4.5-4 0-1.5.9-2.6 1.8-3.4.2 1 .8 1.6 1.4 1.8-.2-1.2.2-2.4 1.3-3.5.2 1.7 2.5 2.7 2.5 5.1 0 2.1-1.9 4-4.5 4z" fill="#ffb347"/></svg>';
+
+  /* ---------- consejos de cuidado (VS_I18N.tips: sacados del blog de EuforiaX) ---------- */
+  var tipSeen = {}, tipLast = -1, tipTimer = null, tipFlip = 0;
+  function tipList() { return I.tips(S.lang); }
+  /* elige un consejo: i = índice, 'E'|'F'|'X' = del tema de esa letra, nada = cualquiera distinto del último */
+  function pickTip(sel) {
+    var all = tipList(), n = all.length;
+    if (!n) return null;
+    if (typeof sel === 'number' && isFinite(sel)) { tipLast = ((Math.floor(sel) % n) + n) % n; return { i: tipLast, tip: all[tipLast] }; }
+    var pool = [], i;
+    for (i = 0; i < n; i++) if (typeof sel !== 'string' || all[i].th === sel) pool.push(i);
+    if (!pool.length) for (i = 0; i < n; i++) pool.push(i);
+    var fresh = pool.filter(function (k) { return !tipSeen[k] && k !== tipLast; });
+    if (!fresh.length) { pool.forEach(function (k) { delete tipSeen[k]; }); fresh = pool.filter(function (k) { return k !== tipLast; }); if (!fresh.length) fresh = pool; }
+    var k = fresh[Math.floor(Math.random() * fresh.length)];
+    tipSeen[k] = 1; tipLast = k;
+    return { i: k, tip: all[k] };
+  }
+  function tipBlock(cls, label) {
+    var p = pickTip();
+    if (!p) return '';
+    return '<aside class="tipbox ' + cls + '"><span class="tipk">' + FLAME + h(label) + '</span><p>' + h(p.tip.text) + '</p></aside>';
+  }
+  function hideTip() {
+    clearTimeout(tipTimer); tipTimer = null;
+    if (hud['tip']) hud['tip'].classList.remove('show');
+  }
+  /* tarjeta no bloqueante durante el juego. opts: {bonus:true, ms} */
+  function showTip(sel, opts) {
+    if (!initialized || !hud['tip']) return;
+    opts = opts || {};
+    var p = pickTip(sel);
+    if (!p) return;
+    var el = hud['tip'];
+    el.querySelector('.tip-text').textContent = p.tip.text;
+    el.querySelector('.tip-bonus').hidden = !opts.bonus;
+    el.querySelector('.tip-k').textContent = t('tip.title') + (typeof sel === 'string' && /^[EFX]$/.test(sel) ? ' · ' + sel : '');
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    dismissTut();
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(hideTip, opts.ms || 6000);
+  }
+
+  /* ---------- tutorial de 3 pasos (primera vez) ---------- */
+  var tutTimer = null;
+  function tutSeen() { return store('efx.tutorial') === '1'; }
+  function dismissTut(remember) {
+    clearTimeout(tutTimer); tutTimer = null;
+    if (hud['tut'] && !hud['tut'].hidden) { hud['tut'].hidden = true; storeSet('efx.tutorial', '1'); }
+  }
+  function showTut() {
+    if (!hud['tut'] || tutSeen()) return;
+    var step = function (n, ti, pi) { return '<li><i>' + n + '</i><div><b>' + h(t(ti)) + '</b><span>' + h(t(pi)) + '</span></div></li>'; };
+    hud['tut'].innerHTML = '<div class="tut-card"><div class="tut-head"><b>' + FLAME + h(t('tut.title')) + '</b></div><ol>' +
+      step(1, 'tut.1.t', isTouch ? 'tut.1.p.touch' : 'tut.1.p.kb') + step(2, 'tut.2.t', 'tut.2.p') + step(3, 'tut.3.t', isTouch ? 'tut.3.p.touch' : 'tut.3.p.kb') +
+      '</ol><button type="button" class="btn primary small" data-act="tutOk">' + h(t('tut.ok')) + '</button></div>';
+    hud['tut'].hidden = false;
+    clearTimeout(tutTimer);
+    tutTimer = setTimeout(dismissTut, 14000);
   }
 
   /* ---------- pantallas ---------- */
@@ -333,14 +396,18 @@
       '<h1 class="h1">' + h(t('brief.title')) + '</h1>' +
       '<div class="mission"><div class="efx-big" aria-hidden="true"><b>E</b><b>F</b><b>X</b></div><div><h2>' + h(t('brief.mission')) + '</h2><p>' + h(t('brief.missionText')) + '</p></div></div>' +
       '<ol class="steps">' + step(1, 'brief.s1.t', 'brief.s1.p') + step(2, 'brief.s2.t', 'brief.s2.p') + step(3, 'brief.s3.t', 'brief.s3.p') + '</ol>' +
-      '<p class="ctl">' + h(t(isTouch ? 'brief.touch' : 'brief.kb')) + '</p>' +
+      '<p class="ctl">' + h(t(isTouch ? 'brief.touch' : 'brief.kb')) + '</p>' + tipBlock('brief-tip', t('tip.brief')) +
       '<p class="prize">' + h(t('brief.prize', { discount: cp.discount, site: cp.site })) + '</p>' +
       '<button type="button" class="btn primary big" data-act="start">' + h(t('brief.start')) + '</button></div>';
   }
 
+  function volGet() { var v = parseFloat(store('efx.vol')); return isFinite(v) ? clamp(v, 0, 1) : 0.85; }
+  function volSet(v) { v = clamp(v, 0, 1); storeSet('efx.vol', String(v)); safe(function () { if (window.VS_Audio && VS_Audio.setVolume) VS_Audio.setVolume('master', v); }); }
   function pauseHtml() {
     return '<div class="card narrow center"><div class="gate-badge" aria-hidden="true">II</div><h1 class="h1">' + h(t('pause.title')) + '</h1><p class="lead">' + h(t('pause.note')) + '</p>' +
       '<p class="ctl">' + h(t(isTouch ? 'brief.touch' : 'brief.kb')) + '</p>' +
+      '<div class="snd"><button type="button" class="btn ghost snd-btn" data-act="mutePause" aria-pressed="false"><span>' + h(t('pause.sound')) + '</span><b class="snd-state"></b></button>' +
+      '<label class="vol"><span>' + h(t('pause.volume')) + '</span><input type="range" id="vol-range" min="0" max="100" step="5" value="' + Math.round(volGet() * 100) + '" aria-label="' + h(t('pause.volume')) + '"></label></div>' +
       '<button type="button" class="btn primary" data-act="resume">' + h(t('pause.resume')) + '</button>' +
       '<button type="button" class="btn ghost" data-act="quit">' + h(t('pause.quit')) + '</button></div>';
   }
@@ -372,13 +439,13 @@
   }
 
   function productCardHtml(p, first) {
-    var promo = p.promo != null && p.promo < p.price;
-    var media = p.img
-      ? '<img src="' + h(p.img) + '" alt="' + h(p.name) + '" loading="lazy" decoding="async">'
-      : '<div class="ph" aria-hidden="true">' + catIcon(p.cat) + '<small>' + h(t('cat.' + p.cat)) + '</small></div>';
+    var promo = p.price > 0 && p.promo != null && p.promo < p.price;
+    var fallback = '<div class="ph" aria-hidden="true">' + catIcon(p.cat) + '<small>' + h(t('cat.' + p.cat)) + '</small></div>';
+    var media = p.img ? '<img src="' + h(p.img) + '" alt="' + h(p.name) + '" loading="lazy" decoding="async" width="384" height="384">' : fallback;
+    var hasPrice = p.price != null && isFinite(p.price) && p.price > 0;
     return '<li class="pcard' + (first ? ' mine' : '') + '" data-id="' + h(p.id) + '"><div class="pmedia">' + media + (first ? '<span class="pbadge">' + h(t('end.yourStyle')) + '</span>' : '') + (promo ? '<span class="pbadge sale">-' + Math.round((1 - p.promo / p.price) * 100) + '%</span>' : '') + '</div>' +
       '<div class="pbody"><h3>' + h(p.name) + '</h3><div class="pprice">' +
-      (promo ? '<s aria-label="' + h(t('end.oldPrice')) + '">' + money(p.price) + '</s><b>' + money(p.promo) + '</b>' : '<b>' + money(p.price) + '</b>') + '</div>' +
+      (!hasPrice ? '' : promo ? '<s aria-label="' + h(t('end.oldPrice')) + '">' + money(p.price) + '</s><b>' + money(p.promo) + '</b>' : '<b>' + money(p.price) + '</b>') + '</div>' +
       '<a class="btn primary small" href="' + h(C.productLink(p)) + '" target="_blank" rel="noopener noreferrer">' + h(t('end.shop')) + '</a></div></li>';
   }
   function carouselHtml(styleId) {
@@ -407,7 +474,7 @@
     var acts = '<div class="end-acts">' + (win ? '<button type="button" class="btn ghost" data-act="retry">' + h(t('end.retry')) + '</button>' : '') +
       '<button type="button" class="btn ghost" data-act="change">' + h(t('end.change')) + '</button>' +
       '<button type="button" class="btn ghost" data-act="share">' + h(t('end.share')) + '</button></div>';
-    return '<div class="end-wrap">' + brandBar() + head + main + acts + carouselHtml(e.style) +
+    return '<div class="end-wrap">' + brandBar() + head + main + acts + tipBlock('end-tip', t('tip.end')) + carouselHtml(e.style) +
       '<p class="legal">' + h(t('end.legal', { min: cp.minPurchase, date: cp.validUntil })) + '</p></div>';
   }
 
@@ -553,10 +620,13 @@
         if (b.disabled) break;
         var sel = selection(); startRun();
         if (cbs.onPlay) cbs.onPlay(sel); break;
+      case 'tipClose': hideTip(); break;
       case 'pause': api.screen('pause'); if (cbs.onPause) cbs.onPause(); break;
       case 'resume': api.screen('play'); if (cbs.onResume) cbs.onResume(); break;
       case 'retry': selection(); startRun(); api.screen('play'); if (cbs.onRetry) cbs.onRetry(); break;
       case 'quit': case 'change': api.screen('rider'); if (cbs.onQuit) cbs.onQuit(); break;
+      case 'mutePause': safe(function () { if (window.VS_Audio && VS_Audio.toggle) VS_Audio.toggle(); }); updateMute(); break;
+      case 'tutOk': dismissTut(); break;
       case 'copy': copyCode(); break;
       case 'share': doShare(); break;
       case 'mute': safe(function () { if (window.VS_Audio && VS_Audio.toggle) VS_Audio.toggle(); }); updateMute(); break;
@@ -566,6 +636,7 @@
   }
   function onInput(e) {
     var el = e.target;
+    if (el && el.id === 'vol-range') { volSet(el.value / 100); return; }
     if (!el || !el.name || cur !== 'lead') return;
     if (el.name === 'consent') { S.form.consent = el.checked; if (el.checked) { delete S.errs.consent; setErr('consent'); } return; }
     if (el.name === 'optin') { S.form.optin = el.checked; return; }
@@ -586,7 +657,7 @@
     var touchHtml = '<div id="touch" class="touch" hidden>' +
       '<div class="tz" id="t-zone" aria-hidden="true"><div class="joy" id="t-joy"><i id="t-knob"></i></div></div>' +
       '<div class="tleft"><div class="tdance">' +
-      [1, 2, 3].map(function (n) { return '<button type="button" class="tbtn td d' + n + '" id="t-t' + n + '" data-tl-n="' + n + '"><small data-t="touch.danceWord"></small><b>' + n + '</b></button>'; }).join('') +
+      [1, 2, 3].map(function (n) { return '<button type="button" class="tbtn td d' + n + '" id="t-t' + n + '" data-tl-n="' + n + '"><small data-t="touch.danceWord"></small><b>' + n + '</b><em>' + ['X', 'C', 'Z'][n - 1] + '</em></button>'; }).join('') +
       '</div><button type="button" class="tbtn jump" id="t-jump"><span class="tl" data-t="touch.jump"></span></button></div></div>';
     var hudHtml = '<div id="hud" class="hud" hidden>' +
       '<div class="hud-top">' +
@@ -596,16 +667,18 @@
       '<button type="button" class="pause-btn" id="h-pause" data-act="pause" data-tl="hud.pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button></div></div>' +
       '</div>' +
       '<div class="hud-mid"><div class="slots letters" id="h-letters"><span>E</span><span>F</span><span>X</span></div>' +
-      '<div class="next-lbl" id="h-next"></div><div class="club-tag" id="h-club" hidden data-t="hud.club"></div></div>' +
+      '<div class="next-box" id="h-nextbox" hidden><svg class="compass" id="h-arrow" viewBox="0 0 24 24" role="img" aria-label="" ><path d="M12 2l7 18-7-4-7 4z" fill="currentColor" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg><div class="next-lbl" id="h-next"></div></div><div class="club-tag" id="h-club" hidden data-t="hud.club"></div></div>' +
       '<div class="live" id="h-live" aria-hidden="true"></div>' +
       '<div class="pops" id="h-pops" aria-live="polite"></div>' +
+      '<div class="tip" id="h-tip" data-act="tipClose" role="status"><div class="tip-row"><span class="tip-k"></span><span class="tip-bonus" hidden>+100</span></div><p class="tip-text"></p><span class="tip-x" aria-hidden="true">×</span></div>' +
+      '<div class="tut" id="h-tut" hidden></div>' +
       '<div class="legend" id="h-legend" hidden aria-hidden="true"><span data-t="legend.move"></span><span data-t="legend.jump"></span><span data-t="legend.dance"></span><span data-t="legend.mute"></span></div>' +
       '</div>';
     return hudHtml + touchHtml + '<div id="flash" class="flash" aria-hidden="true"></div>';
   }
   function cacheHud() {
     ['h-score', 'h-time', 'h-timebox', 'h-combo', 'h-mult', 'h-pend', 'h-letters', 'h-next', 'h-club', 'h-live', 'h-pops', 'hud', 'touch', 'flash',
-      't-zone', 't-joy', 't-knob', 't-jump', 't-t1', 't-t2', 't-t3', 'h-pause', 'h-legend'].forEach(function (id) { hud[id] = document.getElementById(id); });
+      'h-nextbox', 'h-arrow', 'tip', 'tut', 't-zone', 't-joy', 't-knob', 't-jump', 't-t1', 't-t2', 't-t3', 'h-pause', 'h-legend'].forEach(function (id) { hud[id] = document.getElementById(id) || document.getElementById('h-' + id); });
   }
   function applyStaticText() {
     ui.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = t(el.getAttribute('data-t')); });
@@ -649,8 +722,24 @@
         sp[i].classList.toggle('next', ch === nextL);
       }
       hud['h-letters'].setAttribute('aria-label', letters ? t('hud.letters', { letters: letters.split('').join(' ') }) : t('hud.lettersNone'));
-      hud['h-next'].textContent = nextL ? t('hud.next', { letter: nextL }) : '';
+      cache.nextL = null;
     }
+    var tg = st.mission && st.mission.target;
+    if (nextL && tg && isFinite(tg.dist)) {
+      var dm = Math.max(0, Math.round(tg.dist)), dk = tg.letter + '|' + dm;
+      if (cache.dist !== dk) { cache.dist = dk; hud['h-next'].textContent = t('hud.nextDist', { letter: tg.letter || nextL, dist: dm }); }
+      if (isFinite(tg.angle) && isFinite(st.heading)) {
+        var da = tg.angle - st.heading;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        var deg = Math.round(-da * 180 / Math.PI);
+        if (cache.deg !== deg) { cache.deg = deg; hud['h-arrow'].style.transform = 'rotate(' + deg + 'deg)'; }
+        hud['h-arrow'].style.display = '';
+      } else hud['h-arrow'].style.display = 'none';
+      hud['h-nextbox'].hidden = false;
+    } else if (nextL) {
+      if (cache.dist !== 'n' + nextL) { cache.dist = 'n' + nextL; hud['h-next'].textContent = t('hud.next', { letter: nextL }); }
+      hud['h-arrow'].style.display = 'none'; hud['h-nextbox'].hidden = false;
+    } else { cache.dist = null; hud['h-nextbox'].hidden = true; }
     var near = !!(st.nearClub && st.nearClub.dist < 12);
     if (cache.near !== near) { cache.near = near; hud['h-club'].hidden = !near; }
   }
@@ -701,7 +790,8 @@
   function hudEvent(ev) {
     if (!initialized || !ev) return;
     switch (ev.type) {
-      case 'pickup': pop('letter', t('ev.letter', { letter: ev.letter || '' }), t('ev.letterSub')); break;
+      case 'pickup': pop('letter', t('ev.letter', { letter: ev.letter || '' }), t('ev.letterSub')); showTip(/^[EFX]$/.test(ev.letter || '') ? ev.letter : undefined, { ms: 6500 }); break;
+      case 'storeVisit': showTip(undefined, { bonus: !!ev.first, ms: 6000 }); break;
       case 'letterNext': pop('next', t('ev.nextLetter', { letter: ev.letter || '' })); break;
       case 'efx': pop('efx', t('ev.efx'), t('ev.efxSub')); break;
       case 'danceMove':
@@ -790,8 +880,9 @@
   /* ---------- silencio e idioma ---------- */
   var ICON_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   var ICON_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  function audioMuted() { var A = window.VS_Audio; if (!A) return false; return typeof A.muted === 'function' ? !!A.muted() : !!A.muted; }
   function updateMute() {
-    var A = window.VS_Audio, has = !!(A && typeof A.toggle === 'function'), muted = !!(A && A.muted);
+    var A = window.VS_Audio, has = !!(A && typeof A.toggle === 'function'), muted = audioMuted();
     if (!ui) return;
     ui.querySelectorAll('[data-act="mute"]').forEach(function (b) {
       b.style.display = has ? '' : 'none';
@@ -800,6 +891,8 @@
       b.setAttribute('aria-label', t(muted ? 'audio.unmute' : 'audio.mute'));
       b.title = t(muted ? 'audio.unmute' : 'audio.mute');
     });
+    ui.querySelectorAll('.snd-state').forEach(function (b) { b.textContent = t(muted ? 'audio.unmute' : 'audio.mute'); });
+    ui.querySelectorAll('.snd-btn').forEach(function (b) { b.setAttribute('aria-pressed', String(muted)); });
   }
   function updateLangTog() {
     var el = document.getElementById('langtog');
@@ -848,6 +941,19 @@
       document.addEventListener('visibilitychange', function () { if (document.hidden) resetTouch(); });
       window.addEventListener('audiochange', updateMute);
       ui.addEventListener('scroll', function (ev) { if (ev.target && ev.target.id === 'ca-list') caArrows(); }, { capture: true, passive: true });
+      /* foto de producto que no carga -> tarjeta ilustrada de respaldo */
+      ui.addEventListener('error', function (ev) {
+        var img = ev.target;
+        if (!img || img.tagName !== 'IMG') return;
+        var card = img.closest ? img.closest('.pcard') : null, media = img.parentNode;
+        if (!card || !media) return;
+        var id = card.getAttribute('data-id'), p = null;
+        C.products.forEach(function (q) { if (q.id === id) p = q; });
+        var d = document.createElement('div');
+        d.className = 'ph'; d.setAttribute('aria-hidden', 'true');
+        d.innerHTML = catIcon(p ? p.cat : 'juguetes') + '<small>' + h(t('cat.' + (p ? p.cat : 'juguetes'))) + '</small>';
+        media.replaceChild(d, img);
+      }, true);
       window.addEventListener('resize', caArrows);
       if (window.ResizeObserver) new ResizeObserver(caArrows).observe(secs.end);
       updateMute();
@@ -875,7 +981,10 @@
       if (name === 'play' && prev !== 'pause') {
         applyStaticText(); hud['h-pops'].innerHTML = ''; hud['h-live'].innerHTML = ''; popQ = []; popBusy = false; clearTimeout(popTimer); cache = {};
         hud['h-timebox'].classList.remove('urgent', 'frozen'); hud.touch.classList.remove('lock');
+        hideTip(); showTut();
       }
+      if (name !== 'play') hideTip();
+      if (name !== 'play' && name !== 'pause') dismissTut();
       var tog = document.getElementById('langtog');
       tog.hidden = !(menu && name !== 'pause');
       document.getElementById('mutetog').hidden = !menu;
@@ -884,6 +993,7 @@
       if (!menu && prev !== name) safe(function () { var a = document.activeElement; if (a && a.blur && ui.contains(a)) a.blur(); });
     },
 
+    showTip: function (i) { showTip(i); },
     hud: hudUpdate,
     event: hudEvent,
 
