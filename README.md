@@ -1,37 +1,22 @@
-# Vans Spot
+# EFX Night Run
 
-Juego web 3D de skate y BMX por ciudades para **vans.com.ar**. Versión 2.5 (diciembre 2026).
+Minijuego 3D web de EuforiaX (euforiax.com.ar, +18). En 60 segundos hay que juntar las letras E, F y X bailando por la noche. Si lo lográs, te llevás el cupón **EFX15** (15% OFF, compra mínima $50.000, válido hasta el 28/02/2027).
 
-**Objetivo de negocio:** generar **leads interesados en la marca**. Para jugar, cada persona deja nombre y apellido, mail y edad (con consentimiento). Si forma VANS dentro del 1:30 gana un cupón de **envío gratis** (`VANS-GAME`), y la experiencia la lleva a la tienda online con un carrusel de modelos clásicos.
+Flujo: control de edad (+18) -> datos (nombre, mail, edad, consentimiento) -> personaje (4 cuerpos, 5 tonos, 6 estilos, color) -> cómo se juega -> partida -> final con cupón y productos de la tienda.
 
-- Demo para mirar (sin servidor, no guarda datos): https://eledevedigital-zeus.github.io/vans-spot-demo/
-- Código completo: este repositorio.
+## Cómo correrlo
 
-## Empezá por acá
+Requiere Node 22 o superior (usa `node:sqlite`, sin dependencias).
 
-| Documento | Para qué |
-|---|---|
-| [docs/DESPLIEGUE-AZURE.md](docs/DESPLIEGUE-AZURE.md) (también en Word: `docs/Vans-Spot-entrega-Azure.docx`) | **Documento principal de entrega.** Qué es, objetivo, reglas de la campaña, datos que se guardan, arquitectura en Azure, pasos de publicación, operación y criterios de aceptación. |
-| [docs/backend.md](docs/backend.md) | Detalle del servidor y la API. En esta campaña el panel de administración está apagado. |
-| `docs/SPEC.md`, `docs/ETAPAS.md` | Contrato entre módulos e historial de versiones. |
+    node server/server.cjs        # http://localhost:4180
+    node server/test.cjs          # tests del servidor (debe decir OK)
 
-## Probarlo en una compu (2 minutos)
+Sin build: scripts clásicos con globals `window.VS_*`, Three.js incluido en `vendor/`.
 
-Requisito: Node 22.13 o más nuevo (recomendado Node 24 LTS). No hace falta `npm install`.
+## Datos que se guardan
 
-```
-node server/server.cjs        # juego + API en http://localhost:4180
-node server/test.cjs          # pruebas del servidor: tiene que decir OK
-```
+SQLite en `data/efx-night-run.db`: leads (nombre, mail, edad, consentimiento, opt-in, personaje elegido, mejor puntaje, partidas, cupón mostrado), partidas y un registro de auditoría. Se exportan con `node server/export-leads.cjs [archivo.csv]`. No hay panel de admin.
 
-## Mapa del repositorio
+## Configuración
 
-| Carpeta / archivo | Qué hay |
-|---|---|
-| `index.html`, `style.css`, `three.min.js`, `js/`, `assets/` | El juego (archivos estáticos, sin build). |
-| `js/config.js` | Configuración de la campaña, incluido el **cupón** (`coupon`). |
-| `server/` | Servidor Node sin dependencias: API, base SQLite y copias de seguridad. |
-| `data/` | Base de datos real. Se crea sola y **nunca** va al repositorio. |
-| `dev/` | Herramientas de prueba (capturas, carga 4G, prueba de carga). No se publica. |
-| `admin/` | Panel de administración. **Apagado** en esta campaña (solo se activa con `VS_ADMIN=1`). |
-| `_original/` | Base histórica del proyecto. No se publica. |
+`js/config.js` define cupón, estilos, personajes y productos (completar `img` de cada producto con la URL de la foto). Variable `VS_COUPON_CODE` para cambiar el código del cupón en el servidor. Más detalle en `docs/DESPLIEGUE.md` y el contrato técnico en `docs/SPEC-EFX.md`.

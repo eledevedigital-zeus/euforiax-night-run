@@ -1,4 +1,4 @@
-/* VS_API — puente con el servidor de Vans Spot (/api del mismo dominio).
+/* VS_API — puente con el servidor de EFX Night Run (/api del mismo dominio).
    Todas las funciones devuelven Promesas que NUNCA fallan:
    - servidor OK            → el JSON de la respuesta
    - servidor con error     → {error:'codigo', message, status}
@@ -8,7 +8,7 @@
   'use strict';
   var BASE = '/api';
   var TIMEOUT = 8000;
-  var KEY_TOKENS = 'vansspot.api.tokens.v1';
+  var KEY_TOKENS = 'efxnightrun.api.tokens.v1';
   var mem = {};
   var runEmail = {};
 
@@ -64,12 +64,12 @@
     try { return (window.VS_Leads && window.VS_Leads.tracking && window.VS_Leads.tracking()) || {}; } catch (e) { return {}; }
   }
 
-  /* data = {name,email,age,lang,consent,marketingOptIn,country,track?} */
+  /* data = {name,email,age,lang,consent,marketingOptIn,track?}. El servidor valida de nuevo edad ≥ 18. */
   function lead(data) {
     data = data || {};
     var body = {
       name: data.name, email: data.email, age: data.age, lang: data.lang, consent: data.consent === true,
-      marketingOptIn: !!data.marketingOptIn, country: data.country || null, track: data.track || trackingNow()
+      marketingOptIn: !!data.marketingOptIn, track: data.track || trackingNow()
     };
     return request('POST', '/lead', body).then(function (res) {
       if (res && res.leadToken && data.email) saveToken(data.email, res.leadToken);
@@ -78,16 +78,17 @@
     });
   }
 
-  function config(country) {
-    return request('GET', '/config?country=' + encodeURIComponent(country || 'ar'));
+  function config() {
+    return request('GET', '/config');
   }
 
-  /* data = {email,country,levelId,vehicle} → {runId, serverTime} */
+  /* data = {email,levelId,character:{body,skin,style,accent}} → {runId, serverTime} */
   function runStart(data) {
     data = data || {};
     var email = data.email || (currentLead() && currentLead().email);
     if (!email) return Promise.resolve({ demo: true, error: 'no_lead' });
-    var body = { email: email, country: data.country, levelId: data.levelId, vehicle: data.vehicle, avatar: data.avatar || null };
+    var ch = data.character || {};
+    var body = { email: email, levelId: data.levelId || 'efx-night', character: { body: ch.body, skin: ch.skin, style: ch.style, accent: ch.accent } };
     var go = function () {
       return request('POST', '/run/start', body, email).then(function (res) {
         if (res && res.runId) runEmail[res.runId] = email;
@@ -97,7 +98,7 @@
     var relead = function () {
       var l = currentLead();
       if (!l || String(l.email).toLowerCase() !== String(email).toLowerCase()) return Promise.resolve(null);
-      return lead({ name: l.name, email: l.email, age: l.age, lang: l.lang, consent: l.consent === true, marketingOptIn: l.marketingOptIn, country: data.country || l.country, track: l.track });
+      return lead({ name: l.name, email: l.email, age: l.age, lang: l.lang, consent: l.consent === true, marketingOptIn: l.marketingOptIn, track: l.track });
     };
     var first = tokenFor(email) ? Promise.resolve(null) : relead();
     return first.then(go).then(function (res) {
@@ -106,7 +107,7 @@
     });
   }
 
-  /* data = {runId,score,time,completed,stats} → {eligibleTiers, tiers, claimed, rejected, campaignActive} */
+  /* data = {runId,score,time,completed,stats} → {ok, rejected, reason, completed, campaignActive, coupon|null} */
   function runEnd(data) {
     data = data || {};
     if (!data.runId) return Promise.resolve({ demo: true });
@@ -114,13 +115,5 @@
     return request('POST', '/run/end', { runId: data.runId, score: data.score, time: data.time, completed: !!data.completed, stats: data.stats || {} }, email);
   }
 
-  /* data = {runId,tier} → {code,tier,benefit,description,link,site,emailSent,existing,masked} */
-  function claim(data) {
-    data = data || {};
-    if (!data.runId) return Promise.resolve({ demo: true });
-    var email = runEmail[data.runId] || (currentLead() && currentLead().email);
-    return request('POST', '/claim', { runId: data.runId, tier: data.tier }, email);
-  }
-
-  window.VS_API = { config: config, lead: lead, runStart: runStart, runEnd: runEnd, claim: claim };
+  window.VS_API = { config: config, lead: lead, runStart: runStart, runEnd: runEnd };
 })();
