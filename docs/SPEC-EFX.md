@@ -115,3 +115,68 @@ IR generada, saturación suave y EQ de master que recorta 2,5–5 kHz.
 ## Identidad visual EuforiaX
 Negro profundo, fucsia neón `#ff2bd6`, violeta `#7b2cff`, rosa suave `#ffd1f3`, cromo. Tipografía display gruesa (Google Font
 "Unbounded" o "Archivo Black") + "Inter". Wordmark tipográfico «EUFORIA**X**» hasta tener el logo oficial.
+
+---
+
+# v2 — cambios pedidos tras probar la v1 (esto manda sobre lo de arriba si choca)
+
+Feedback de la dueña: le gustó la v1. Pide personajes mejores y más distintos entre sí, calles y tiendas más lindas,
+**más presencia de carteles EuforiaX**, **música techno SOLO cerca de los boliches** (no en toda la ciudad), baile de puerta
+un poco más largo y con más estilo, **juego menos oscuro**, una **tienda física EuforiaX** con vidriera llamativa
+(productos reales Infarta y una «máquina sexual» funcionando), mejor usabilidad y **mensajes correctos basados en el blog**
+(`docs/blog-euforiax.md`), con consejos de cuidado de juguetes.
+
+## Ambientación (Mundo)
+- Ya no es noche cerrada: **«hora rosa» / anochecer** — cielo degradé violeta→rosa→durazno en el horizonte, luz ambiente y
+  hemisférica bastante más alta, exposición más alta, niebla menos densa. Los neones siguen brillando pero el suelo, fachadas y
+  personajes se leen bien. Objetivo: luminancia media de un frame de juego ≈ 2× la de la v1.
+- Calles: veredas con baldosas visibles, cordones, canteros con plantas, bancos, paradas de colectivo con publicidad EuforiaX,
+  guirnaldas de luces cruzando la calle, banderines EFX en los faroles, charcos con reflejo. Fachadas con más detalle (ventanas
+  iluminadas cálidas, toldos, balcones, persianas, graffiti EuforiaX/«AMOR ES AMOR»).
+- **Branding EuforiaX en todos lados**: cartel de techo gigante «EUFORIAX» con neón, pantallas LED animadas («EFX15 · 15% OFF»,
+  «SENTÍ LA LIBERTAD», «euforiax.com.ar»), logo en las sendas, banners verticales. Al menos 1 cartel EuforiaX visible desde
+  cualquier punto del recorrido.
+
+## Tienda física EuforiaX (nuevo, Mundo)
+`level.store = { id:'efx-store', name:'EUFORIAX', x, z, rot, w, d, h, window:{x,z}, door:{x,z} }` — en la calle principal,
+lado oeste, entre el spawn y la transversal (visible apenas arranca el juego).
+- Fachada premium: negro + fucsia + cromo, marquesina con wordmark «EUFORIA**X**» en neón, toldo, puerta de vidrio.
+- **Vidriera grande iluminada (blanca/rosada, se ve el interior)** con: tarjetas/cajas con las **fotos reales** de productos
+  (`assets/productos/<id>.webp`, texturas, 6–8 productos: succionador Amouva, rabbit Stellar, multifuncional USB, lubricante neutro,
+  toy cleaner, arnés, antifaz de raso, cartas kamasutra), en estantes con spots; maniquí con el arnés.
+- **«Máquina del placer» funcionando** en el centro de la vidriera: pedestal cromado + brazo con pistón que entra/sale rítmicamente
+  y una punta redondeada rosa (forma de varita/vibrador estilizado, NO anatómica), luz que late y cartelito «NUEVO · MÁQUINA
+  DEL PLACER». Llamativa pero sin nada gráfico.
+- Al acercarse a < 5 m de la vidriera: el sim emite `{type:'storeVisit'}` **una vez por partida** (+100 pts) → la UI muestra una
+  tarjeta de consejo de cuidado. Pasar de nuevo vuelve a mostrar un consejo distinto (sin puntos).
+
+## Guía y jugabilidad (Mundo + Sim)
+- `state.mission.target = { letter, x, z, dist, angle } | null` (angle = rumbo hacia la letra, misma convención que heading).
+- Flecha 3D flotante sobre el personaje apuntando a la próxima letra + **haz de luz vertical** en la letra activa visible de lejos.
+- Baile de puerta: **5 s** (antes 3,5). El reloj sigue pausado durante ese baile.
+- Mantener: caminar 2,2 / correr 6, baile libre X/C/Z, combos.
+
+## Audio
+- **Sin groove de calle.** Lejos de los boliches no suena música: solo un ambiente de ciudad suave (murmullo, viento, autos
+  lejanos muy bajos). Cada boliche se oye < 30 m con fade, pleno en la puerta (sin cambios en la calidad «cálida, no metálica»).
+- Música de menú se mantiene en las pantallas.
+- La tienda puede tener un lounge muy suave (< 8 m) opcional.
+
+## Personajes (Fable)
+- Más calidad: siluetas más trabajadas, manos con dedos simples, cara con rasgos (cejas, labios con color, delineado), pelo con
+  más volumen, materiales de látex/cuero/raso diferenciados (brillo, rugosidad).
+- **Más distintos entre sí**: alturas y proporciones bien marcadas por cuerpo; detalles por estilo (tachas, hebillas, orejas, guantes,
+  medias de red, plataformas). Mismo presupuesto aprox. (≤ 12 draw calls por personaje).
+- **Baile de puerta de 5 s con más estilo**: entrada con giro, 2–3 frases de coreografía (voguing de manos, hair flip, body roll,
+  caída/pose), cierre con pose final marcada en el último 0,4 s. Bailes libres un poco más largos (~1,3 s) y expresivos.
+
+## UI y textos (Sonnet)
+- Consejos de cuidado (12–16) en `VS_I18N` (`tips`), **todos sacados de `docs/blog-euforiax.md`** sin inventar datos: limpieza
+  antes y después con agua tibia y jabón neutro o toy cleaner, compatibilidad lubricante (base agua sirve para todo; siliconado no con
+  juguetes de silicona; aceite rompe el látex), guardar cada juguete por separado en bolsita de tela, cargar y no dejar baterías
+  puestas, preservativo en juguetes compartidos, consentimiento (palabra de seguridad, se puede retirar en cualquier momento), etc.
+  Mostrar: en la pantalla de carga/cómo jugar, en la tarjeta de la vidriera (`VS_UI.showTip()`), en la pantalla final.
+- Carrusel con **imágenes reales** (`img: 'assets/productos/<id>.webp'`) y sumar rabbit Stellar (264931874) y multifuncional
+  USB (248942806).
+- Usabilidad: HUD con «Próxima: F · 34 m» + mini brújula (de `state.mission.target`), botones táctiles grandes, tutorial
+  de 3 pasos en los primeros segundos (moverse / seguí la flecha / bailá), pausa con mute y volumen.
