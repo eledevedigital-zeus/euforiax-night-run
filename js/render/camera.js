@@ -4,7 +4,8 @@
  * Baile de puerta (dance.kind === 'door', 5 s): se filma con VARIAS cámaras que siguen las frases de la coreografía (CFG.doorShots, por dance.t):
  *   plano general con el cartel de neón detrás → perfil cerrado para las manos → contrapicado «héroe» para el hair flip → plano medio de frente para la pose final.
  *   Cortes secos entre planos y un travelling suave dentro de cada uno. Siempre del lado de la calle (|órbita| ≤ doorMaxOrbit): nunca se mete en la pared.
- * Baile libre (free1/2/3): se corre a un tres cuartos y se acerca de a poco (push-in) para que se vean los pasos; al soltar vuelve atrás.
+ * Baile libre (free1/2/3): en ~0,35 s pasa a un tres cuartos DE FRENTE y barre despacio por delante del personaje (de un tres cuartos al otro, ida y vuelta en freeOrbitT s),
+ *   con un push-in suave; se queda del lado hacia donde mira el personaje (la calle). Al terminar vuelve atrás cuando el jugador se mueve (o tras freeHold s).
  * En pantallas verticales toma más distancia.
  */
 (function (global) {
@@ -34,17 +35,19 @@
     // planos: t0 (s) · órbita o0→o1 (rad, 0 = de frente; se multiplica por el lado) · dist d0→d1 · altura up0→up1 · mira look · fov
     doorShots: [
       { t0: 0.0,  o0: 0.5,   o1: 0.3,   d0: 5.2, d1: 4.4, up0: 1.5,  up1: 1.35, look: 1.4,  fov: 46 },      // general: entrada con giro, neón detrás
-      { t0: 1.3,  o0: -1.05, o1: -0.9,  d0: 2.95, d1: 2.75, up0: 1.5, up1: 1.5,  look: 1.38, fov: 40 },      // perfil cerrado: voguing de manos
-      { t0: 2.42, o0: 0.42,  o1: 0.2,   d0: 3.0, d1: 2.7, up0: 0.38, up1: 0.45, look: 1.2,  fov: 50 },      // contrapicado: hair flip y body roll
+      { t0: 1.5,  o0: -0.95, o1: -0.8,  d0: 2.95, d1: 2.75, up0: 1.5, up1: 1.5,  look: 1.38, fov: 40 },      // perfil cerrado: voguing de manos
+      { t0: 2.3,  o0: 0.42,  o1: 0.2,   d0: 3.0, d1: 2.7, up0: 0.38, up1: 0.45, look: 1.2,  fov: 50 },      // contrapicado: hair flip y body roll
       { t0: 3.5,  o0: -0.24, o1: 0.0,   d0: 3.7, d1: 3.0, up0: 1.2,  up1: 1.3,  look: 1.14, fov: 42 }       // medio de frente: caída y pose final
     ],
-    freeYaw: 1.2, freeDist: 3.2, freeUp: 1.5, freeDelay: 0.35, freePush: 0.45,         // baile libre: tres cuartos con push-in suave
+    freeYaw: 0.7, freeDist: 3.3, freeUp: 1.45, freeIn: 0.35, freeOrbitT: 6, freeHold: 1.2, freePush: 0.45,         // baile libre: tres cuartos de frente (freeYaw = apartamiento del frente), barrido y push-in
     fovBase: 52, fovRun: 57, fovDoor: 44, maxSpeed: 6
   };
 
   function create(camera) {
     var S = { init: false, yaw: 0, yawV: 0, fx: 0, fy: 0, fz: 0, lx: 0, ly: 0, lz: 0, spdN: 0, air: 0, door: 0, free: 0, freeT: 0, orbit: 0, shot: -1, dDist: 4.6, dUp: 1.3, dLook: 1.28, dFov: 44, side: 1, fov: CFG.fovBase, pf: 1, t: 0, doorHd: 0, ang: 0, hold: false, wasDoor: false };
     var pos = new T.Vector3(), look = new T.Vector3();
+    // FOV vertical según el formato de pantalla: en vertical se abre (más mundo a los costados), en apaisado muy ancho se cierra un poco (sin ojo de pez)
+    function aspectFov() { var a = camera.aspect || 1; return a < 1 ? clamp((1 - a) * 22, 0, 11) : (a > 1.8 ? -clamp((a - 1.8) * 9, 0, 6) : 0); }
     function portraitFactor() { var a = camera.aspect || 1; return a < 1 ? clamp(1 + (1 - a) * 0.75, 1, 1.45) : 1; }
 
     function compute(st, dt, snap) {
@@ -52,12 +55,17 @@
       var door = !!dn && dn.kind === 'door', free = !!dn && !door, air = st.grounded === false;
       S.t += dt;
       var spd = clamp(Math.abs(st.speed || 0) / CFG.maxSpeed, 0, 1);
-      if (snap) { S.spdN = spd; S.air = air ? 1 : 0; S.door = door ? 1 : 0; S.free = 0; S.freeT = 0; }
+      if (snap) { S.spdN = spd; S.air = air ? 1 : 0; S.door = door ? 1 : 0; S.free = 0; S.freeT = 0; S.freeHold = 0; S.freePh = 0; }
       else {
         S.spdN = damp(S.spdN, spd, 2.5, dt); S.air = damp(S.air, air ? 1 : 0, air ? 3.2 : 2.2, dt);
         S.door = damp(S.door, door ? 1 : 0, door ? 3.4 : 2.6, dt);
         S.freeT = free ? S.freeT + dt : 0;
-        S.free = damp(S.free, free && S.freeT > CFG.freeDelay ? 1 : 0, free ? 2.6 : 3.4, dt);
+        // baile libre: entra rápido al frente; al terminar se queda hasta que el jugador se mueve (o freeHold s)
+        var mv = !!st.moving || Math.abs(st.speed || 0) > 0.5 || air;
+        if (free) { S.freeHold = CFG.freeHold; if (S.free < 0.03) { S.freePh = 0; S.fSide = S.side; } S.freePh += dt; }
+        else if (S.freeHold > 0) { S.freeHold = mv || door ? 0 : S.freeHold - dt; if (S.freeHold > 0) S.freePh += dt; }
+        var fOn = free || S.freeHold > 0;
+        S.free = damp(S.free, fOn ? 1 : 0, fOn ? 3 / CFG.freeIn : 3.6, dt);
       }
       // baile de puerta: recuerda el rumbo (mirando a la calle) y barre de un costado al otro
       if (door) {
@@ -98,8 +106,8 @@
       S.pf = portraitFactor();
       var pf = S.pf, d = S.door, f = S.free * (1 - d);
       // ángulo desde el que mira: 0 = atrás; π = de frente
-      var doorAng = door ? angDiff(S.yaw, S.doorHd + PI + S.orbit) : 0, ang = S.yaw + doorAng * d + CFG.freeYaw * S.side * f;
-      var push = free ? CFG.freePush * (1 - Math.exp(-Math.max(0, S.freeT - CFG.freeDelay) / 1.6)) : 0; S.push = snap ? 0 : damp(S.push || 0, push, 3, dt);
+      var doorAng = door ? angDiff(S.yaw, S.doorHd + PI + S.orbit) : 0, freeAng = (S.fSide || 1) * (PI - CFG.freeYaw * Math.cos(TAU * (S.freePh || 0) / CFG.freeOrbitT)), ang = S.yaw + doorAng * d + freeAng * f;
+      var push = S.freeHold > 0 ? CFG.freePush * (1 - Math.exp(-(S.freePh || 0) / 1.6)) : 0; S.push = snap ? 0 : damp(S.push || 0, push, 3, dt);
       var dist = lerp(lerp(CFG.back + CFG.runBack * S.spdN + CFG.airBack * S.air, CFG.freeDist - S.push, f), S.dDist, d) * lerp(pf, 1 + (pf - 1) * 0.45, d);
       var up = lerp(lerp(CFG.up + CFG.airUp * S.air + 0.15 * S.spdN, CFG.freeUp - 0.25 * S.push, f), S.dUp, d) * (1 + (pf - 1) * 0.5 * (1 - 0.6 * d));
       S.ang = ang;
@@ -115,7 +123,7 @@
       look.set(S.lx, S.ly, S.lz);
       camera.position.copy(pos); camera.lookAt(look);
 
-      var fovT = lerp(lerp(CFG.fovBase + (CFG.fovRun - CFG.fovBase) * S.spdN, CFG.fovBase - 4, f), S.dFov, d);
+      var fovT = lerp(lerp(CFG.fovBase + (CFG.fovRun - CFG.fovBase) * S.spdN, CFG.fovBase - 4, f), S.dFov, d) + aspectFov();
       S.fov = snap || S.cut ? fovT : damp(S.fov, fovT, 3, dt);
       S.cut = false;
       if (Math.abs(camera.fov - S.fov) > 0.02) { camera.fov = S.fov; camera.updateProjectionMatrix(); }
@@ -136,5 +144,5 @@
     return cam;
   }
 
-  global.VS_Camera = { create: create, version: '4.0-efx' };
+  global.VS_Camera = { create: create, version: '4.1-efx' };
 })(typeof window !== 'undefined' ? window : globalThis);

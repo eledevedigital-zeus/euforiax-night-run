@@ -27,10 +27,10 @@
 
   /* Cuerpos: cualquier cuerpo puede usar cualquier estilo. */
   var bodies = [
-    { id: 'curvy',    name: { es: 'Curvy',     en: 'Curvy' } },
-    { id: 'slim',     name: { es: 'Esbelto',   en: 'Slim' } },
-    { id: 'athletic', name: { es: 'Atlético',  en: 'Athletic' } },
-    { id: 'broad',    name: { es: 'Robusto',   en: 'Broad' } }
+    { id: 'curvy',    name: { es: 'Curvy',     en: 'Curvy' },    hint: { es: 'Curvas a full', en: 'All curves' } },
+    { id: 'slim',     name: { es: 'Delgado',   en: 'Slim' },     hint: { es: 'Fino y alto', en: 'Tall & lean' } },
+    { id: 'athletic', name: { es: 'Atlético',  en: 'Athletic' }, hint: { es: 'Marcado', en: 'Toned' } },
+    { id: 'broad',    name: { es: 'Robusto',   en: 'Broad' },    hint: { es: 'Grandote', en: 'Big & bold' } }
   ];
   /* Tonos de piel (de más claro a más oscuro). */
   var skins = ['#f6d5c0', '#e8b896', '#c98f66', '#9a6340', '#5e3a24'];
@@ -104,8 +104,10 @@
     products: products,
     utm: UTM,
     storeUrl: coupon.storeUrl,
-    privacyUrl: '#',
-    termsUrl: '#',
+    /* PENDIENTE: crear en Tiendanube (Mi tienda → Páginas) la página «Bases y condiciones EFX Night Run» con el contenido de legal/; su URL debe ser esta. La sección de privacidad tiene id="privacidad". */
+    termsUrl: 'https://euforiax.com.ar/bases-y-condiciones-efx-night-run/',
+    privacyUrl: 'https://euforiax.com.ar/bases-y-condiciones-efx-night-run/#privacidad',
+    developerUrl: 'https://eledeve.com.ar',
     defaultLang: 'es',
     findStyle: findStyle,
     productLink: productLink,

@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Bases y condiciones · EFX Night Run · EuforiaX</title>
+<meta name="description" content="Bases y condiciones, privacidad y datos personales de EFX Night Run, el juego de EuforiaX. Desarrollado por Eledeve Digital.">
+<link rel="icon" href="assets/logo-euforiax.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<!--
+  PARA ELEGIR / COMPLETAR ANTES DE PUBLICAR (EDITABLE):
+  1. Reemplazar los placeholders entre corchetes: [RAZÓN SOCIAL], [CUIT], [DOMICILIO], [EMAIL DE CONTACTO], [CIUDAD].
+  2. Supuestos que NO figuran en la especificación y deben confirmarse con EuforiaX:
+     - "Un solo uso por persona / por email" del cupón EFX15.
+     - "No acumulable con otras promociones, salvo indicación expresa" (sección 6).
+     - "Sin canje por dinero".
+     - Que el sorteo/premio no se limita en cantidad (el cupón lo recibe toda persona que completa E·F·X a tiempo).
+  3. Quitar el aviso "Borrador para revisión legal" (div.draft) cuando el texto esté aprobado.
+  4. Versión con diseño propio (vista previa / PDF). La que se publica es tiendanube-pagina.html en https://euforiax.com.ar/bases-y-condiciones-efx-night-run/ (el juego enlaza a esa URL y a #privacidad).
+     El logo se enlaza por ruta relativa: assets/logo-euforiax.png (carpeta legal/assets/).
+-->
+<style>
+/* Estética de euforiax.com.ar (tema Recife): fondo blanco, Outfit, header negro, acento violeta, botón amarillo */
+:root {
+  --bg: #ffffff; --txt: #000000; --mut: #555555; --line: #e4e4e4; --soft: #f5f5f5;
+  --violet: #7547E7; --violet2: #814DF0; --violet-soft: #f1ecfd; --yellow: #FFD300; --orange: #ff6a00;
+  --font: 'Outfit', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+body { margin: 0; background: var(--bg); color: var(--txt); font: 400 16px/1.65 var(--font); -webkit-text-size-adjust: 100%; }
+a { color: var(--violet); text-underline-offset: 3px; }
+a:hover { color: #4b23b8; }
+a:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; border-radius: 3px; }
+.wrap { width: min(100% - 32px, 820px); margin: 0 auto; }
+header.site { background: #000; color: #fff; position: sticky; top: 0; z-index: 10; }
+header.site .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0; width: min(100% - 32px, 1100px); }
+header.site img { height: 26px; width: auto; display: block; }
+header.site span { font-size: 15px; color: #fff; }
+.adbar { background: var(--violet2); color: #fff; text-align: center; font-size: 14px; padding: 9px 16px; }
+.adbar a { color: #fff; font-weight: 600; }
+.draft { margin: 20px 0 0; padding: 12px 16px; border-radius: 10px; background: #fff8d6; border: 1px solid #f0d860; color: #5a4300; font-size: 14.5px; line-height: 1.5; }
+.hero { padding: 34px 0 8px; }
+.kick { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; background: var(--violet); color: #fff; }
+h1 { font: 600 clamp(30px, 6vw, 40px)/1.15 var(--font); margin: 14px 0 10px; }
+h1 em { font-style: normal; color: var(--violet); }
+.sub { color: #222; font-size: 17px; margin: 0; max-width: 62ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--mut); }
+.meta b { color: var(--txt); font-weight: 600; }
+.key { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 24px 0 0; }
+.key div { padding: 16px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); }
+.key div:first-child { background: var(--yellow); border-color: var(--yellow); }
+.key b { display: block; font: 600 26px/1.1 var(--font); margin-bottom: 4px; }
+.key span { font-size: 14px; color: #333; line-height: 1.4; display: block; }
+.cta { display: inline-block; margin-top: 22px; background: var(--yellow); color: #000; font-weight: 600; text-decoration: none; padding: 12px 22px; border-radius: 6px; }
+.cta:hover { color: #000; filter: brightness(.95); }
+nav.toc { margin: 30px 0 0; padding: 18px 22px; border-radius: 12px; background: var(--soft); }
+nav.toc h2 { margin: 0 0 8px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); border: 0; padding: 0; }
+nav.toc ol { margin: 0; padding-left: 1.5em; columns: 2 250px; column-gap: 28px; font-size: 15px; line-height: 1.9; }
+nav.toc a { color: var(--txt); text-decoration: none; }
+nav.toc a:hover { color: var(--violet); text-decoration: underline; }
+main section { margin: 34px 0 0; }
+h2 { font: 600 clamp(20px, 4.4vw, 24px)/1.25 var(--font); margin: 0 0 12px; padding-top: 18px; border-top: 1px solid #999; }
+h3 { font: 600 16px/1.35 var(--font); margin: 20px 0 6px; }
+h2 .n { color: var(--violet); margin-right: .4em; }
+p { margin: 0 0 14px; }
+b, strong { font-weight: 600; }
+ul, ol { padding-left: 1.4em; margin: 0 0 14px; }
+li { margin-bottom: 6px; }
+.ph { background: #fff3b0; color: #000; padding: 0 5px; border-radius: 4px; font-weight: 600; }
+.box { padding: 14px 18px; border-radius: 10px; background: var(--violet-soft); border-left: 4px solid var(--violet); margin: 0 0 16px; }
+.box p:last-child { margin: 0; }
+.aaip { font-size: 15px; }
+table { width: 100%; border-collapse: collapse; margin: 0 0 16px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { width: 38%; color: var(--mut); font-weight: 600; }
+footer.site { margin-top: 60px; background: var(--soft); padding: 28px 0 40px; font-size: 14px; color: #333; text-align: center; }
+footer.site img { height: 24px; margin: 0 auto 12px; display: block; background: #000; padding: 8px 12px; border-radius: 6px; box-sizing: content-box; }
+footer.site p { margin: 0 0 6px; }
+@media (max-width: 480px) { header.site span { display: none; } th, td { display: block; width: 100%; padding: 4px 0; } td { padding-bottom: 12px; } }
+@media print { header.site, .adbar { position: static; } .cta { display: none; } }
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <img src="assets/logo-euforiax.png" alt="EuforiaX" width="140" height="34">
+    <span>EFX Night Run</span>
+  </div>
+</header>
+<div class="adbar">🔥 Jugá EFX Night Run y llevate <b>15% OFF</b> en <a href="https://euforiax.com.ar/">euforiax.com.ar</a></div>
+
+<div class="wrap">
+  <div class="draft" role="note"><b>Borrador para revisión legal.</b> Este texto fue redactado como base y debe ser revisado por el asesor legal de EuforiaX antes de su publicación definitiva. Los datos entre corchetes son pendientes de completar.</div>
+
+  <div class="hero">
+    <span class="kick">Solo mayores de 18 años</span>
+    <h1>Bases y condiciones<br><em>EFX Night Run</em></h1>
+    <p class="sub">Juego promocional de EuforiaX: juntá las letras E·F·X en 60 segundos y llevate un cupón de 15% OFF en la tienda.</p>
+    <ul class="meta">
+      <li><b>Vigencia:</b> hasta el 28/02/2027</li>
+      <li><b>Alcance:</b> Argentina</li>
+      <li><b>Última actualización:</b> <span class="ph">[FECHA]</span></li>
+    </ul>
+    <div class="key">
+      <div><b>15% OFF</b><span>Cupón EFX15 en euforiax.com.ar</span></div>
+      <div><b>$50.000</b><span>Compra mínima para usar el cupón</span></div>
+      <div><b>28/02/2027</b><span>Fecha límite para usarlo</span></div>
+    </div>
+  </div>
+
+  <nav class="toc" aria-label="Índice">
+    <h2>Índice</h2>
+    <ol>
+      <li><a href="#organizador">Organizador y desarrollador</a></li>
+      <li><a href="#vigencia">Vigencia</a></li>
+      <li><a href="#participantes">Participantes</a></li>
+      <li><a href="#mecanica">Mecánica del juego</a></li>
+      <li><a href="#beneficio">Beneficio: cupón EFX15</a></li>
+      <li><a href="#condiciones-cupon">Condiciones de uso del cupón</a></li>
+      <li><a href="#sin-compra">Sin obligación de compra</a></li>
+      <li><a href="#conducta">Conducta y uso indebido</a></li>
+      <li><a href="#propiedad">Propiedad intelectual</a></li>
+      <li><a href="#privacidad">Datos personales y privacidad</a></li>
+      <li><a href="#adultos">Contenido para adultos y bienestar sexual</a></li>
+      <li><a href="#responsabilidad">Responsabilidad</a></li>
+      <li><a href="#modificaciones">Modificaciones</a></li>
+      <li><a href="#jurisdiccion">Ley aplicable y jurisdicción</a></li>
+      <li><a href="#contacto">Contacto</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <section id="organizador">
+      <h2><span class="n">1.</span>Organizador y desarrollador</h2>
+      <p>«EFX Night Run» (en adelante, «el Juego») es un juego promocional <b>organizado y de propiedad de EuforiaX</b> (tienda online <a href="https://euforiax.com.ar/" target="_blank" rel="noopener">euforiax.com.ar</a>), en adelante «EuforiaX» o «el Organizador». Es EuforiaX quien ofrece el beneficio, quien trata tus datos personales y quien responde frente a vos por el Juego.</p>
+      <table>
+        <tr><th>Organizador y responsable</th><td>EuforiaX</td></tr>
+        <tr><th>CUIT</th><td>20-36227927-6</td></tr>
+        <tr><th>Domicilio</th><td>Cervantes 1044</td></tr>
+        <tr><th>Contacto</th><td><a href="mailto:hola.euforiax@gmail.com">hola.euforiax@gmail.com</a></td></tr>
+        <tr><th>Sitio</th><td><a href="https://euforiax.com.ar/" target="_blank" rel="noopener">euforiax.com.ar</a></td></tr>
+      </table>
+      <p>El Juego fue <b>desarrollado técnicamente por Eledeve Digital</b> (<a href="https://eledeve.com.ar" target="_blank" rel="noopener">eledeve.com.ar</a>), en adelante «el Desarrollador», que interviene únicamente como proveedor de desarrollo tecnológico y no es organizador ni responsable de la promoción ni del beneficio.</p>
+      <p>La participación en el Juego implica el conocimiento y la aceptación total de estas bases y condiciones, que podés leer antes de jugar.</p>
+    </section>
+
+    <section id="vigencia">
+      <h2><span class="n">2.</span>Vigencia</h2>
+      <p>El Juego está disponible desde el <span class="ph">[FECHA DE INICIO]</span> hasta el <b>28 de febrero de 2027</b> inclusive, fecha en la que también vence el cupón. EuforiaX podrá suspenderlo, prorrogarlo o darlo de baja antes de esa fecha por razones técnicas, comerciales o de fuerza mayor, comunicándolo en el propio Juego o en su sitio web. Los cupones ya obtenidos conservarán sus condiciones hasta su vencimiento (ver sección 13).</p>
+    </section>
+
+    <section id="participantes">
+      <h2><span class="n">3.</span>Participantes</h2>
+      <ul>
+        <li>Pueden participar únicamente <b>personas mayores de 18 años</b>, con residencia en la <b>República Argentina</b>.</li>
+        <li>El Juego pide confirmar la edad antes de entrar y volver a informarla en el formulario. Quien declare ser menor de 18 años no podrá jugar. La edad es una declaración de cada persona; EuforiaX no solicita documentación, pero si detecta que alguien es menor de edad eliminará sus datos y anulará su participación.</li>
+        <li>Declarar una edad falsa constituye una infracción a estas bases; EuforiaX podrá anular la participación y el cupón obtenidos.</li>
+        <li>No pueden participar el personal de EuforiaX ni del Desarrollador que haya intervenido directamente en la organización o el desarrollo del Juego.</li>
+      </ul>
+    </section>
+
+    <section id="mecanica">
+      <h2><span class="n">4.</span>Mecánica del juego</h2>
+      <p><b>En una frase:</b> jugás una partida de 60 segundos, y si juntás las letras E, F y X, EuforiaX te regala un cupón de descuento.</p>
+      <ol>
+        <li>Confirmás que sos mayor de 18 años y completás el formulario con nombre y apellido, email y edad, aceptando estas bases (que incluyen la política de privacidad y el uso de tus datos para que EuforiaX te envíe novedades, promociones y ofertas).</li>
+        <li>Elegís tu personaje y entrás a la partida.</li>
+        <li>Tenés <b>60 segundos</b> para recorrer la noche y juntar las tres letras <b>E · F · X</b>.</li>
+        <li>Si juntás las tres letras dentro del tiempo, el Juego te muestra el <b>cupón EFX15</b> descripto en la sección 5. Si no lo lográs, podés volver a intentarlo las veces que quieras mientras el Juego esté vigente.</li>
+      </ol>
+      <p><b>No es un sorteo.</b> El resultado depende de la habilidad de cada persona; no interviene el azar. <b>Todas las personas que completan E·F·X dentro del tiempo reciben el mismo cupón</b>, sin límite de cantidad total <span class="ph">[CONFIRMAR]</span>. No hay ranking ni premios en dinero o en especie.</p>
+      <p>Durante la partida el Juego puede mostrar consejos informativos de cuidado tomados del blog de EuforiaX y productos de la tienda. Participar y jugar es gratuito; el costo de la conexión a internet corre por cuenta de cada persona.</p>
+    </section>
+
+    <section id="beneficio">
+      <h2><span class="n">5.</span>Beneficio: cupón EFX15</h2>
+      <p>Quien complete E·F·X en el tiempo indicado obtiene un <b>cupón de descuento</b> con las siguientes características:</p>
+      <table>
+        <tr><th>Código</th><td><b>EFX15</b></td></tr>
+        <tr><th>Beneficio</th><td>15% de descuento (15% OFF) en compras realizadas en <a href="https://euforiax.com.ar/" target="_blank" rel="noopener">euforiax.com.ar</a></td></tr>
+        <tr><th>Compra mínima</th><td>$50.000 (pesos argentinos) para poder usar el cupón</td></tr>
+        <tr><th>Validez</th><td>Hasta el 28/02/2027 inclusive</td></tr>
+        <tr><th>Costo para participar</th><td>Ninguno</td></tr>
+      </table>
+      <p>El código se muestra en pantalla al completar el Juego <span class="ph">[y se envía también por email — CONFIRMAR]</span>.</p>
+    </section>
+
+    <section id="condiciones-cupon">
+      <h2><span class="n">6.</span>Condiciones de uso del cupón</h2>
+      <!-- SUPUESTOS EDITABLES (confirmar con EuforiaX): un solo uso por persona/email; no acumulable salvo indicación; no canjeable por dinero; productos excluidos. -->
+      <ul>
+        <li>El cupón se ingresa en el carrito de euforiax.com.ar al momento de pagar y se aplica <b>una sola vez</b>, sobre compras cuyo total alcance la compra mínima de <b>$50.000</b>.</li>
+        <li>Es de <b>un solo uso por persona y por email</b>.</li>
+        <li><b>No es acumulable</b> con otras promociones, descuentos o cupones, salvo indicación expresa de EuforiaX.</li>
+        <li>No se canjea por dinero en efectivo ni por otros bienes o servicios, y no es transferible a cambio de una contraprestación.</li>
+        <li>Productos excluidos del descuento: <span class="ph">[INDICAR PRODUCTOS EXCLUIDOS, si los hubiera, o «ninguno»]</span>.</li>
+        <li>No se aplica a compras realizadas después del 28/02/2027 ni a pedidos ya abonados antes de ingresar el código.</li>
+        <li>El descuento no incluye el costo de envío, salvo indicación expresa de EuforiaX <span class="ph">[CONFIRMAR]</span>.</li>
+        <li>Las condiciones de envío, medios de pago, cambios, devoluciones y el derecho de arrepentimiento son los vigentes en la tienda y se informan en euforiax.com.ar.</li>
+      </ul>
+    </section>
+
+    <section id="sin-compra">
+      <h2><span class="n">7.</span>Sin obligación de compra</h2>
+      <p>Participar del Juego y obtener el cupón <b>no obliga a comprar</b>. La compra es una decisión libre y posterior; el cupón solo otorga el descuento descripto si decidís comprar dentro de las condiciones indicadas. El cupón no es un premio condicionado a una compra: lo obtenés por jugar, y la compra mínima es solo una condición para poder usarlo.</p>
+    </section>
+
+    <section id="conducta">
+      <h2><span class="n">8.</span>Conducta y uso indebido</h2>
+      <p>Está prohibido usar bots, scripts, automatizaciones, herramientas de manipulación del juego, múltiples cuentas o emails para obtener más de un cupón, datos falsos o cualquier otro medio que busque obtener una ventaja indebida o afecte el funcionamiento del Juego.</p>
+      <p>Ante cualquier uso indebido, EuforiaX podrá <b>anular la participación y el cupón</b>, bloquear al participante y, si corresponde, iniciar las acciones legales pertinentes.</p>
+    </section>
+
+    <section id="propiedad">
+      <h2><span class="n">9.</span>Propiedad intelectual</h2>
+      <p>El Juego, su diseño, personajes, gráficos, textos, sonidos y demás elementos son una <b>obra protegida por la Ley 11.723 de Propiedad Intelectual de la República Argentina</b> y pertenecen a <b>EuforiaX</b> <span class="ph">[CONFIRMAR titularidad / cesión con el Desarrollador]</span>. © 2026 EuforiaX. Todos los derechos reservados. Desarrollado por Eledeve Digital.</p>
+      <p>Las marcas, logotipos y nombres de EuforiaX y de los productos que se muestran pertenecen a sus respectivos titulares. Queda prohibida la reproducción, copia, distribución, ingeniería inversa, modificación o uso comercial del Juego o de cualquiera de sus partes sin autorización previa y por escrito de sus titulares.</p>
+    </section>
+
+    <section id="privacidad">
+      <h2><span class="n">10.</span>Datos personales y privacidad</h2>
+      <h3>10.1. Responsable</h3>
+      <p>El responsable del tratamiento y de la base de datos es <b>EuforiaX</b>, CUIT 20-36227927-6, con domicilio en Cervantes 1044, contacto <a href="mailto:hola.euforiax@gmail.com">hola.euforiax@gmail.com</a>. El Desarrollador no usa tus datos para fines propios.</p>
+      <h3>10.2. Qué datos se recopilan</h3>
+      <p>Los datos que ingresás en el formulario: <b>nombre y apellido, email y edad</b>. Son necesarios para participar: si no los brindás o no aceptás su tratamiento, no podés jugar ni obtener el cupón. Además se guardan datos del uso del Juego: personaje elegido, puntajes, partidas, cupón otorgado, idioma, fecha y hora de tu aceptación y datos de la campaña de origen (por ejemplo, parámetros UTM del enlace).</p>
+      <h3>10.3. Para qué se usan</h3>
+      <ul>
+        <li>Verificar la edad declarada y permitir tu participación en el Juego.</li>
+        <li>Guardar tu puntaje y <b>entregarte el cupón</b>.</li>
+        <li><b>Marketing:</b> EuforiaX guarda estos datos y los usa para enviarte <b>novedades, promociones y ofertas</b> por email u otros canales de contacto que le informes. El cupón se entrega a cambio de tus datos y de esta autorización, por eso es condición para participar.</li>
+        <li>Estadísticas internas y mejora del Juego.</li>
+      </ul>
+      <h3>10.4. Consentimiento</h3>
+      <p>La base del tratamiento es tu <b>consentimiento libre, expreso e informado</b> (art. 5 de la Ley 25.326), que prestás al tildar la casilla de aceptación de estas bases y de la política de privacidad en el formulario. Ese consentimiento incluye el uso de tus datos con fines de marketing. EuforiaX guarda la constancia de tu aceptación (fecha, hora y versión de estas bases). Podés retirar el consentimiento en cualquier momento.</p>
+      <h3>10.5. Comunicaciones comerciales y baja</h3>
+      <p>Las comunicaciones comerciales se identifican como publicidad y <b>cada email o notificación incluye un enlace para darte de baja</b> y la indicación de tu derecho de retiro o bloqueo. También podés pedir la baja escribiendo a <a href="mailto:hola.euforiax@gmail.com">hola.euforiax@gmail.com</a>. Según el art. 27, inciso 3 de la Ley 25.326, <b>podés solicitar en cualquier momento el retiro o bloqueo de tus datos de los bancos de datos destinados a publicidad</b>, de manera gratuita. La baja de las comunicaciones no afecta la validez del cupón ya obtenido.</p>
+      <h3>10.6. Destinatarios, proveedores y transferencias</h3>
+      <p>EuforiaX no cede tus datos a terceros salvo obligación legal o proveedores que prestan servicios por su cuenta (alojamiento del servidor, envío de comunicaciones, estadísticas y el Desarrollador para el mantenimiento técnico), que solo pueden usarlos para esos fines y bajo deber de confidencialidad. Si algún proveedor aloja los datos fuera de Argentina, la transferencia se hace con las garantías previstas en el art. 12 de la Ley 25.326 <span class="ph">[INDICAR PAÍS/PROVEEDOR si aplica]</span>.</p>
+      <h3>10.7. Conservación y seguridad</h3>
+      <p>Tus datos se conservan por <span class="ph">[PLAZO DE CONSERVACIÓN, ej.: hasta 24 meses desde tu última interacción]</span>, o hasta que pidas su supresión o te des de baja, lo que ocurra primero. EuforiaX aplica medidas técnicas y organizativas de seguridad (control de accesos, conexión cifrada y copias de resguardo) conforme a las recomendaciones de la Agencia de Acceso a la Información Pública.</p>
+      <h3>10.8. Tus derechos y cómo ejercerlos</h3>
+      <p>Tenés derecho de <b>acceso, rectificación, actualización y supresión</b> de tus datos (Ley 25.326). Para ejercerlos escribí a <a href="mailto:hola.euforiax@gmail.com">hola.euforiax@gmail.com</a> indicando tu nombre y el email con el que participaste; EuforiaX responde en los plazos legales (10 días corridos para el acceso y 5 días hábiles para rectificación o supresión). El ejercicio es gratuito.</p>
+      <h3>10.9. Registro de la base de datos</h3>
+      <p>La base de datos de EuforiaX <span class="ph">[está inscripta / está en trámite de inscripción]</span> en el Registro Nacional de Bases de Datos Personales de la Agencia de Acceso a la Información Pública, N.º <span class="ph">[N.º DE INSCRIPCIÓN]</span>.</p>
+      <div class="box aaip">
+        <p><b>Aviso legal (art. 14, inc. 3, Ley 25.326).</b> «El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo al efecto conforme lo establecido en el artículo 14, inciso 3 de la Ley Nº 25.326. La AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley Nº 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales.»</p>
+      </div>
+    </section>
+
+    <section id="adultos">
+      <h2><span class="n">11.</span>Contenido para adultos y bienestar sexual</h2>
+      <p>EuforiaX es una tienda de bienestar sexual y el Juego está dirigido exclusivamente a personas adultas. Puede incluir referencias a productos, estilos y prácticas propias de ese rubro.</p>
+      <p>Los consejos que se muestran en el Juego (cuidado y limpieza de juguetes, lubricantes y materiales, consentimiento y prácticas más seguras) son <b>meramente informativos y de carácter general</b>. No reemplazan la consulta, el diagnóstico ni el consejo de un profesional de la salud. Ante dudas o molestias, consultá a un o una profesional médico.</p>
+    </section>
+
+    <section id="responsabilidad">
+      <h2><span class="n">12.</span>Responsabilidad</h2>
+      <p>EuforiaX no garantiza el funcionamiento ininterrumpido ni libre de errores del Juego, que puede verse afectado por la conexión a internet, el dispositivo o el navegador de cada persona, ni por fallas técnicas o causas de fuerza mayor. No será responsable por los daños que deriven de esas circunstancias ni por el uso indebido del Juego o del cupón por parte de los participantes, en la medida permitida por la ley y sin perjuicio de los derechos que la Ley 24.240 de Defensa del Consumidor reconoce a las personas consumidoras.</p>
+    </section>
+
+    <section id="modificaciones">
+      <h2><span class="n">13.</span>Modificaciones</h2>
+      <p>EuforiaX podrá modificar estas bases y condiciones cuando sea necesario por razones legales, técnicas o comerciales. Los cambios se publicarán en esta misma página, con su fecha de actualización, y <b>no afectarán los derechos ya adquiridos</b> por quienes hayan obtenido el cupón antes de la modificación.</p>
+    </section>
+
+    <section id="jurisdiccion">
+      <h2><span class="n">14.</span>Ley aplicable y jurisdicción</h2>
+      <p>Estas bases se rigen por las leyes de la República Argentina. Para cualquier controversia derivada de ellas, las partes se someten a los <b>tribunales ordinarios de <span class="ph">[CIUDAD]</span></b>, sin perjuicio del derecho de las personas consumidoras a optar por la justicia de su domicilio o del lugar de cumplimiento de la obligación (Ley 24.240) ni de acudir a la autoridad de aplicación de defensa del consumidor de su jurisdicción.</p>
+    </section>
+
+    <section id="contacto">
+      <h2><span class="n">15.</span>Contacto</h2>
+      <p>Para consultas sobre el Juego, el cupón, la baja de comunicaciones o el ejercicio de tus derechos sobre tus datos personales, escribinos a <a href="mailto:hola.euforiax@gmail.com">hola.euforiax@gmail.com</a> o visitá <a href="https://euforiax.com.ar/" target="_blank" rel="noopener">euforiax.com.ar</a>.</p>
+      <p>Juego desarrollado para EuforiaX por <a href="https://eledeve.com.ar" target="_blank" rel="noopener">Eledeve Digital</a>.</p>
+    </section>
+  </main>
+</div>
+
+<footer class="site">
+  <div class="wrap">
+    <img src="assets/logo-euforiax.png" alt="EuforiaX" width="120" height="28">
+    <p>Desarrollado por <a href="https://eledeve.com.ar" target="_blank" rel="noopener">Eledeve Digital</a></p>
+    <p>© 2026 EuforiaX · Todos los derechos reservados · Obra protegida por la Ley 11.723 de Propiedad Intelectual (Argentina)</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -46,6 +46,27 @@
   function store(k) { return safe(function () { return window.localStorage.getItem(k); }); }
   function storeSet(k, v) { safe(function () { window.localStorage.setItem(k, v); }); }
 
+  /* celular acostado (alto <= 520): joystick a la izquierda, BAILAR/SALTAR a la derecha */
+  var LAND_Q = '(orientation: landscape) and (max-height: 520px)';
+  function isLand() { return safe(function () { return window.matchMedia(LAND_Q).matches; }) === true; }
+  /* textos con respaldo: la clave de i18n manda si existe */
+  var FALLBACK = {
+    es: {
+      'brief.touch.land': 'Deslizá el dedo a la izquierda para moverte. A la derecha: SALTAR y BAILAR 1, 2 y 3.',
+      'tut.1.p.touch.land': 'Deslizá el dedo en la parte izquierda de la pantalla.'
+    },
+    en: {
+      'brief.touch.land': 'Slide your thumb on the left to move. On the right: JUMP and DANCE 1, 2 and 3.',
+      'tut.1.p.touch.land': 'Slide your thumb on the left side of the screen.'
+    }
+  };
+  function tx(key) {
+    var v = t(key);
+    if (v && v !== key) return v;
+    return (FALLBACK[S.lang] || FALLBACK.es)[key] || (FALLBACK.es)[key] || key;
+  }
+  function touchHelp() { return isTouch ? (isLand() ? tx('brief.touch.land') : t('brief.touch')) : t('brief.kb'); }
+
   function storedLang() {
     var l = store('efxnightrun.lang');
     if (l === 'es' || l === 'en') return l;
@@ -132,7 +153,7 @@
   }
 
   /* ---------- marca ---------- */
-  function wordmark(cls) { return '<span class="wm ' + (cls || '') + '" aria-label="EuforiaX">EUFORIA<b>X</b></span>'; }
+  function wordmark(cls) { return '<span class="wm ' + (cls || '') + '"><img class="wm-img" src="assets/brand/logo-euforiax.png" alt="EuforiaX" decoding="async"></span>'; }
   function brandBar() { return '<div class="brandbar">' + wordmark() + '<span class="brand-by">' + h(t('app.title')) + '</span></div>'; }
   function backBtn(to) { return '<button type="button" class="btn ghost small back" data-act="back" data-to="' + to + '">← ' + h(t('nav.back')) + '</button>'; }
 
@@ -278,12 +299,15 @@
     clearTimeout(tutTimer); tutTimer = null;
     if (hud['tut'] && !hud['tut'].hidden) { hud['tut'].hidden = true; storeSet('efx.tutorial', '1'); }
   }
+  function tutHtml() {
+    var step = function (n, ti, pi) { return '<li><i>' + n + '</i><div><b>' + h(tx(ti)) + '</b><span>' + h(tx(pi)) + '</span></div></li>'; };
+    return '<div class="tut-card"><div class="tut-head"><b>' + FLAME + h(t('tut.title')) + '</b></div><ol>' +
+      step(1, 'tut.1.t', isTouch ? (isLand() ? 'tut.1.p.touch.land' : 'tut.1.p.touch') : 'tut.1.p.kb') + step(2, 'tut.2.t', 'tut.2.p') + step(3, 'tut.3.t', isTouch ? 'tut.3.p.touch' : 'tut.3.p.kb') +
+      '</ol><button type="button" class="btn primary small" data-act="tutOk">' + h(t('tut.ok')) + '</button></div>';
+  }
   function showTut() {
     if (!hud['tut'] || tutSeen()) return;
-    var step = function (n, ti, pi) { return '<li><i>' + n + '</i><div><b>' + h(t(ti)) + '</b><span>' + h(t(pi)) + '</span></div></li>'; };
-    hud['tut'].innerHTML = '<div class="tut-card"><div class="tut-head"><b>' + FLAME + h(t('tut.title')) + '</b></div><ol>' +
-      step(1, 'tut.1.t', isTouch ? 'tut.1.p.touch' : 'tut.1.p.kb') + step(2, 'tut.2.t', 'tut.2.p') + step(3, 'tut.3.t', isTouch ? 'tut.3.p.touch' : 'tut.3.p.kb') +
-      '</ol><button type="button" class="btn primary small" data-act="tutOk">' + h(t('tut.ok')) + '</button></div>';
+    hud['tut'].innerHTML = tutHtml();
     hud['tut'].hidden = false;
     clearTimeout(tutTimer);
     tutTimer = setTimeout(dismissTut, 14000);
@@ -304,16 +328,16 @@
 
   function ageHtml() {
     if (ageBlocked()) {
-      return '<div class="card gate"><div class="gate-badge lock" aria-hidden="true">+18</div>' +
+      return '<div class="card gate"><div class="gate-l"><div class="gate-badge lock" aria-hidden="true">+18</div></div><div class="gate-r">' +
         '<h1 class="h1">' + h(t('age.blockedTitle')) + '</h1><p class="lead">' + h(t('age.blockedText')) + '</p>' +
-        '<button type="button" class="btn ghost" data-act="ageReset">' + h(t('age.back')) + '</button></div>';
+        '<button type="button" class="btn ghost" data-act="ageReset">' + h(t('age.back')) + '</button></div></div>';
     }
-    return '<div class="card gate">' + wordmark('big') + '<p class="tagline">' + h(t('age.tagline')) + '</p>' +
-      '<div class="gate-badge" aria-hidden="true">+18</div>' +
+    return '<div class="card gate"><div class="gate-l">' + wordmark('big') + '<p class="tagline">' + h(t('age.tagline')) + '</p>' +
+      '<div class="gate-badge" aria-hidden="true">+18</div></div><div class="gate-r">' +
       '<h1 class="h1">' + h(t('age.title')) + '</h1><p class="lead">' + h(t('age.text')) + '</p>' +
       '<div class="gate-btns"><button type="button" class="btn primary" data-act="ageYes">' + h(t('age.yes')) + '</button>' +
       '<button type="button" class="btn ghost" data-act="ageNo">' + h(t('age.no')) + '</button></div>' +
-      '<p class="fine">' + h(t('age.fine')) + '</p></div>';
+      '<p class="fine">' + h(t('age.fine')) + '</p></div></div>';
   }
 
   function fieldHtml(id, type, label, ph, extra) {
@@ -338,7 +362,6 @@
       '<label class="chk' + (S.errs.consent ? ' bad' : '') + '"><input type="checkbox" id="f-consent" name="consent"' + (f.consent ? ' checked' : '') + '><i aria-hidden="true"></i><span>' +
       t('lead.consent', { terms: '<a href="' + h(C.termsUrl) + '" target="_blank" rel="noopener">' + h(t('lead.terms')) + '</a>', privacy: '<a href="' + h(C.privacyUrl) + '" target="_blank" rel="noopener">' + h(t('lead.privacy')) + '</a>' }) +
       '</span></label><em class="err" id="e-consent" role="alert">' + (S.errs.consent ? h(S.errs.consent) : '') + '</em>' +
-      '<label class="chk"><input type="checkbox" id="f-optin" name="optin"' + (f.optin ? ' checked' : '') + '><i aria-hidden="true"></i><span>' + h(t('lead.optin')) + '</span></label>' +
       '<p class="note">' + h(t('lead.dataNote')) + '</p>' +
       (S.errs.form ? '<p class="err form-err" role="alert">' + h(S.errs.form) + '</p>' : '') +
       '<button type="submit" class="btn primary" id="lead-go"' + (S.saving ? ' disabled' : '') + '>' + h(S.saving ? t('lead.saving') : t('lead.submit')) + '</button></form></div>';
@@ -351,7 +374,7 @@
   function riderHtml() {
     var c = ensureChar();
     var bodies = C.bodies.map(function (b) {
-      return '<button type="button" class="opt body' + (c.body === b.id ? ' on' : '') + '" data-act="body" data-v="' + b.id + '" aria-pressed="' + (c.body === b.id) + '">' + bodyIcon(b.id) + '<span>' + h(loc(b.name)) + '</span></button>';
+      return '<button type="button" class="opt body' + (c.body === b.id ? ' on' : '') + '" data-act="body" data-v="' + b.id + '" aria-pressed="' + (c.body === b.id) + '"><i class="bi">' + bodyIcon(b.id) + '</i><span class="bn">' + h(loc(b.name)) + '</span>' + (b.hint ? '<small class="bh">' + h(loc(b.hint)) + '</small>' : '') + '</button>';
     }).join('');
     var skins = C.skins.map(function (col, i) {
       return '<button type="button" class="sw' + (c.skin === i ? ' on' : '') + '" data-act="skin" data-v="' + i + '" style="--c:' + col + '" aria-pressed="' + (c.skin === i) + '" aria-label="' + h(t('rider.skinN', { n: i + 1, total: C.skins.length })) + '"></button>';
@@ -366,14 +389,16 @@
       return '<button type="button" class="sw' + (c.hair.color === col ? ' on' : '') + '" data-act="hair" data-v="' + col + '" style="--c:' + col + '" aria-pressed="' + (c.hair.color === col) + '" aria-label="' + h(t('rider.hair') + ' ' + col) + '"></button>';
     }).join('');
     return '<div class="card wide rider">' + backBtn('lead') + brandBar() +
+      '<h1 class="h1 rider-h">' + h(t('rider.title')) + '</h1><p class="lead rider-sub">' + h(t('rider.sub')) + '</p>' +
       '<div class="rider-grid"><div class="pv"><div id="pv-host" class="pv-host" style="--accent:' + h(c.accent) + '"></div>' +
-      '<button type="button" class="btn ghost small" data-act="random">' + h(t('rider.random')) + '</button></div>' +
-      '<div class="rider-ctl"><h1 class="h1">' + h(t('rider.title')) + '</h1><p class="lead">' + h(t('rider.sub')) + '</p>' +
+      '<button type="button" class="btn ghost small" data-act="random">' + h(t('rider.random')) + '</button>' +
+      '<button type="button" class="btn primary next-pv" data-act="riderNext">' + h(t('rider.next')) + '</button></div>' +
+      '<div class="rider-ctl">' +
       '<div class="grp"><h2>' + h(t('rider.body')) + '</h2><div class="opts bodies">' + bodies + '</div></div>' +
       '<div class="grp"><h2>' + h(t('rider.skin')) + '</h2><div class="sws" id="g-skin">' + skins + '</div></div>' +
       '<div class="grp"><h2>' + h(t('rider.style')) + '</h2><div class="opts styles">' + styles + '</div></div>' +
       '<div class="grp two"><div><h2>' + h(t('rider.accent')) + '</h2><div class="sws">' + accents + '</div></div><div><h2>' + h(t('rider.hair')) + '</h2><div class="sws">' + hairs + '</div></div></div>' +
-      '<button type="button" class="btn primary" data-act="riderNext">' + h(t('rider.next')) + '</button></div></div></div>';
+      '<button type="button" class="btn primary next-ctl" data-act="riderNext">' + h(t('rider.next')) + '</button></div></div></div>';
   }
   function syncRiderButtons() {
     var c = ensureChar(), sec = secs.rider;
@@ -393,23 +418,23 @@
     var cp = C.coupon;
     var step = function (n, ti, pi) { return '<li><i>' + n + '</i><div><b>' + h(t(ti)) + '</b><span>' + h(t(pi)) + '</span></div></li>'; };
     return '<div class="card narrow brief">' + backBtn('rider') + brandBar() +
-      '<h1 class="h1">' + h(t('brief.title')) + '</h1>' +
+      '<h1 class="h1">' + h(t('brief.title')) + '</h1><div class="brief-l">' +
       '<div class="mission"><div class="efx-big" aria-hidden="true"><b>E</b><b>F</b><b>X</b></div><div><h2>' + h(t('brief.mission')) + '</h2><p>' + h(t('brief.missionText')) + '</p></div></div>' +
-      '<ol class="steps">' + step(1, 'brief.s1.t', 'brief.s1.p') + step(2, 'brief.s2.t', 'brief.s2.p') + step(3, 'brief.s3.t', 'brief.s3.p') + '</ol>' +
-      '<p class="ctl">' + h(t(isTouch ? 'brief.touch' : 'brief.kb')) + '</p>' + tipBlock('brief-tip', t('tip.brief')) +
+      '<ol class="steps">' + step(1, 'brief.s1.t', 'brief.s1.p') + step(2, 'brief.s2.t', 'brief.s2.p') + step(3, 'brief.s3.t', 'brief.s3.p') + '</ol></div><div class="brief-r">' +
+      '<p class="ctl" data-ctl>' + h(touchHelp()) + '</p>' + tipBlock('brief-tip', t('tip.brief')) +
       '<p class="prize">' + h(t('brief.prize', { discount: cp.discount, site: cp.site })) + '</p>' +
-      '<button type="button" class="btn primary big" data-act="start">' + h(t('brief.start')) + '</button></div>';
+      '<button type="button" class="btn primary big" data-act="start">' + h(t('brief.start')) + '</button></div></div>';
   }
 
   function volGet() { var v = parseFloat(store('efx.vol')); return isFinite(v) ? clamp(v, 0, 1) : 0.85; }
   function volSet(v) { v = clamp(v, 0, 1); storeSet('efx.vol', String(v)); safe(function () { if (window.VS_Audio && VS_Audio.setVolume) VS_Audio.setVolume('master', v); }); }
   function pauseHtml() {
-    return '<div class="card narrow center"><div class="gate-badge" aria-hidden="true">II</div><h1 class="h1">' + h(t('pause.title')) + '</h1><p class="lead">' + h(t('pause.note')) + '</p>' +
-      '<p class="ctl">' + h(t(isTouch ? 'brief.touch' : 'brief.kb')) + '</p>' +
+    return '<div class="card narrow center pz"><div class="pz-l"><div class="gate-badge" aria-hidden="true">II</div><h1 class="h1">' + h(t('pause.title')) + '</h1><p class="lead">' + h(t('pause.note')) + '</p>' +
+      '<p class="ctl" data-ctl>' + h(touchHelp()) + '</p></div><div class="pz-r">' +
       '<div class="snd"><button type="button" class="btn ghost snd-btn" data-act="mutePause" aria-pressed="false"><span>' + h(t('pause.sound')) + '</span><b class="snd-state"></b></button>' +
       '<label class="vol"><span>' + h(t('pause.volume')) + '</span><input type="range" id="vol-range" min="0" max="100" step="5" value="' + Math.round(volGet() * 100) + '" aria-label="' + h(t('pause.volume')) + '"></label></div>' +
       '<button type="button" class="btn primary" data-act="resume">' + h(t('pause.resume')) + '</button>' +
-      '<button type="button" class="btn ghost" data-act="quit">' + h(t('pause.quit')) + '</button></div>';
+      '<button type="button" class="btn ghost" data-act="quit">' + h(t('pause.quit')) + '</button></div></div>';
   }
 
   /* ---------- pantalla final ---------- */
@@ -538,12 +563,20 @@
     if (!w) safe(function () { window.location.href = wa; });
   }
 
+  /* ---------- pie legal (pantallas de menú) ---------- */
+  function legalFooter() {
+    var dev = '<a href="' + h(C.developerUrl) + '" target="_blank" rel="noopener">Eledeve Digital</a>';
+    return '<footer class="legal"><p>' + t('legal.line', { dev: dev }) + '</p>' +
+      '<p class="legal-links"><a href="' + h(C.termsUrl) + '" target="_blank" rel="noopener">' + h(t('legal.terms')) + '</a><span aria-hidden="true">·</span>' +
+      '<a href="' + h(C.privacyUrl) + '" target="_blank" rel="noopener">' + h(t('legal.privacy')) + '</a></p></footer>';
+  }
+
   /* ---------- render ---------- */
   function render(name, keepFocusSel) {
     var sec = secs[name];
     if (!sec) return;
     var scrollTop = sec.scrollTop;
-    sec.innerHTML = screenHtml(name);
+    sec.innerHTML = screenHtml(name) + (name === 'pause' ? '' : legalFooter());
     applyStaticText();
     if (name === 'rider') mountPreview();
     if (name === 'end') caArrows();
@@ -579,7 +612,7 @@
     order.forEach(function (n) { if (!validateField(n) && !first) first = n; setErr(n); });
     if (first) { safe(function () { document.getElementById('f-' + first).focus(); }); return; }
     S.saving = true; render('lead');
-    L.submit({ name: S.form.name, email: S.form.email, age: S.form.age, consent: S.form.consent, marketingOptIn: S.form.optin, lang: S.lang }).then(function (lead) {
+    L.submit({ name: S.form.name, email: S.form.email, age: S.form.age, consent: S.form.consent, marketingOptIn: true, lang: S.lang }).then(function (lead) {
       S.saving = false; S.lead = lead; S.editing = false;
       api.screen('rider');
     }, function (err) {
@@ -639,7 +672,6 @@
     if (el && el.id === 'vol-range') { volSet(el.value / 100); return; }
     if (!el || !el.name || cur !== 'lead') return;
     if (el.name === 'consent') { S.form.consent = el.checked; if (el.checked) { delete S.errs.consent; setErr('consent'); } return; }
-    if (el.name === 'optin') { S.form.optin = el.checked; return; }
     if (el.name === 'age') { var d = el.value.replace(/\D/g, '').slice(0, 3); if (d !== el.value) el.value = d; }
     if (S.form[el.name] === undefined) return;
     S.form[el.name] = el.value;
@@ -667,8 +699,7 @@
       '<button type="button" class="pause-btn" id="h-pause" data-act="pause" data-tl="hud.pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button></div></div>' +
       '</div>' +
       '<div class="hud-mid"><div class="slots letters" id="h-letters"><span>E</span><span>F</span><span>X</span></div>' +
-      '<div class="next-box" id="h-nextbox" hidden><svg class="compass" id="h-arrow" viewBox="0 0 24 24" role="img" aria-label="" ><path d="M12 2l7 18-7-4-7 4z" fill="currentColor" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg><div class="next-lbl" id="h-next"></div></div><div class="club-tag" id="h-club" hidden data-t="hud.club"></div></div>' +
-      '<div class="live" id="h-live" aria-hidden="true"></div>' +
+      '<div class="next-box" id="h-nextbox" hidden><svg class="compass" id="h-arrow" viewBox="0 0 24 24" role="img" aria-label="" ><path d="M12 2l7 18-7-4-7 4z" fill="currentColor" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg><div class="next-lbl" id="h-next"></div></div><div class="club-tag" id="h-club" hidden data-t="hud.club"></div><div class="live" id="h-live" aria-hidden="true"></div></div>' +
       '<div class="pops" id="h-pops" aria-live="polite"></div>' +
       '<div class="tip" id="h-tip" data-act="tipClose" role="status"><div class="tip-row"><span class="tip-k"></span><span class="tip-bonus" hidden>+100</span></div><p class="tip-text"></p><span class="tip-x" aria-hidden="true">×</span></div>' +
       '<div class="tut" id="h-tut" hidden></div>' +
@@ -694,7 +725,7 @@
     S.lastScore = score;
     if (cache.score !== score) {
       if (cache.score !== undefined && score > cache.score) { hud['h-score'].classList.remove('bump'); void hud['h-score'].offsetWidth; hud['h-score'].classList.add('bump'); }
-      cache.score = score; hud['h-score'].textContent = fmt(score);
+      cache.score = score; hud['h-score'].textContent = fmt(score); hud['h-score'].classList.toggle('sm', hud['h-score'].textContent.length > 6);
     }
     var tl = fmtTime(st.timeLeft != null ? st.timeLeft : C.seconds);
     if (cache.time !== tl) {
@@ -777,7 +808,7 @@
     d.className = 'chip ' + (cls || '');
     d.textContent = text;
     lane.appendChild(d);
-    while (lane.children.length > 4) lane.removeChild(lane.firstChild);
+    while (lane.children.length > 3) lane.removeChild(lane.firstChild);
     setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 900);
   }
   var cheerI = 0, cheerAt = 0;
@@ -916,6 +947,7 @@
       ui.innerHTML = MENUS.map(function (n) {
         return '<section class="screen" data-screen="' + n + '" hidden></section>';
       }).join('') + buildHud() +
+        '<div id="topfade" aria-hidden="true" hidden></div>' +
         '<button type="button" id="mutetog" class="langtog mutetog" data-act="mute" aria-pressed="false" hidden></button>' +
         '<button type="button" id="langtog" class="langtog" data-act="toggleLang" hidden></button>';
       MENUS.forEach(function (n) { secs[n] = ui.querySelector('[data-screen="' + n + '"]'); });
@@ -955,6 +987,14 @@
         media.replaceChild(d, img);
       }, true);
       window.addEventListener('resize', caArrows);
+      var mq = safe(function () { return window.matchMedia(LAND_Q); });
+      var onOrient = function () {
+        ui.querySelectorAll('[data-ctl]').forEach(function (el) { el.textContent = touchHelp(); });
+        if (hud['tut'] && !hud['tut'].hidden) hud['tut'].innerHTML = tutHtml();
+        if (cur === 'rider') updatePreview();
+        caArrows();
+      };
+      if (mq && mq.addEventListener) mq.addEventListener('change', onOrient); else if (mq && mq.addListener) mq.addListener(onOrient);
       if (window.ResizeObserver) new ResizeObserver(caArrows).observe(secs.end);
       updateMute();
       initialized = true;
@@ -988,6 +1028,7 @@
       var tog = document.getElementById('langtog');
       tog.hidden = !(menu && name !== 'pause');
       document.getElementById('mutetog').hidden = !menu;
+      document.getElementById('topfade').hidden = !menu;
       updateMute();
       if (name === 'end') safe(function () { secs.end.scrollTop = 0; });
       if (!menu && prev !== name) safe(function () { var a = document.activeElement; if (a && a.blur && ui.contains(a)) a.blur(); });
