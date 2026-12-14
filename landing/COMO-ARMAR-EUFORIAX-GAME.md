@@ -21,11 +21,11 @@ Estilo (para que combine con la tienda): fuente Outfit, botón amarillo **#FFD30
 ## 2. Qué pasa al enviar (lo más importante)
 Buscá en la configuración del formulario la opción de **acción al enviar / después del envío / redirección / página de agradecimiento**:
 - **Si permite redirigir a una URL**: poné exactamente
-  `https://juego.euforiax.com.ar/?via=efx`
+  `https://efx-night-run.vercel.app/?via=efx`
 - **Si solo permite un mensaje de agradecimiento**: escribí "¡Listo! Ya podés jugar 👉" y agregá un botón o link a esa misma URL (con `?via=efx`).
 - Si no hay ninguna de las dos, avisame y lo resolvemos de otra forma.
 
-> El juego está publicado en Vercel (proyecto `efx-night-run`, equipo `euforiax-game`) con el dominio juego.euforiax.com.ar. Las direcciones .vercel.app piden iniciar sesión en Vercel (solo el equipo); el público entra por juego.euforiax.com.ar.
+> El juego está publicado en Vercel (proyecto `efx-night-run`, equipo `euforiax-game`). Más adelante se puede usar juego.euforiax.com.ar (ya agregado en Vercel; falta el CNAME `juego` → `cname.vercel-dns.com`).
 
 ## 3. Crear la página en la tienda
 1. **Tienda online → Páginas → Crear página**. Título: `EFX Night Run`.
